@@ -286,7 +286,7 @@ export function ExercisesView({
                         muscleGroup: e.target.value as MuscleGroup,
                       })
                     }
-                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-sm text-zinc-100"
+                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100"
                   >
                     {MUSCLE_GROUPS.map((mg) => (
                       <option key={mg} value={mg}>
@@ -307,7 +307,7 @@ export function ExercisesView({
                         status: e.target.value as ExerciseStatus,
                       })
                     }
-                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-sm text-zinc-100"
+                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100"
                   >
                     <option value="approved">{STATUS_LABELS.approved}</option>
                     <option value="caution">{STATUS_LABELS.caution}</option>
@@ -336,7 +336,7 @@ export function ExercisesView({
                         defaultLoad: eqType === 'bodyweight' ? null : (editing.defaultLoad ?? 4),
                       });
                     }}
-                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-sm text-zinc-100"
+                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100"
                   >
                     {(Object.keys(EQUIPMENT_LABELS) as EquipmentType[]).map((eq) => (
                       <option key={eq} value={eq}>
@@ -357,7 +357,7 @@ export function ExercisesView({
                         trackingMode: e.target.value as TrackingMode,
                       })
                     }
-                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-sm text-zinc-100"
+                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100"
                   >
                     <option value="reps">{TRACKING_MODE_LABELS.reps}</option>
                     <option value="seconds">{TRACKING_MODE_LABELS.seconds}</option>

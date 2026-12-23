@@ -66,7 +66,13 @@ export function PinLockScreen({ expectedPin, onUnlock, onSignOut }: PinLockScree
   }
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col items-center justify-between bg-zinc-950 px-6 py-12">
+    <div
+      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col items-center justify-between bg-zinc-950 px-6"
+      style={{
+        paddingTop: 'calc(env(safe-area-inset-top) + 32px)',
+        paddingBottom: 'calc(env(safe-area-inset-bottom) + 32px)',
+      }}
+    >
       <div className="flex flex-col items-center text-center">
         <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-500/30 bg-zinc-900">
           <Lock className="h-7 w-7 text-emerald-400" />

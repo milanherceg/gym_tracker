@@ -479,7 +479,7 @@ export function TodayView({
                               )
                             );
                           }}
-                          className="min-h-[40px] flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-sm text-zinc-100"
+                          className="min-h-[40px] flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-base text-zinc-100"
                         >
                           {exercises.map((opt) => (
                             <option key={opt.id} value={opt.id}>
@@ -534,7 +534,7 @@ export function TodayView({
                                 )
                               );
                             }}
-                            className="mt-1 h-9 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-center text-zinc-100"
+                            className="mt-1 h-10 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-center text-base text-zinc-100"
                           />
                         </div>
                         <div>
@@ -554,7 +554,7 @@ export function TodayView({
                                 )
                               );
                             }}
-                            className="mt-1 h-9 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-center text-zinc-100"
+                            className="mt-1 h-10 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-center text-base text-zinc-100"
                           />
                         </div>
                         <div>
@@ -573,7 +573,7 @@ export function TodayView({
                                 )
                               );
                             }}
-                            className="mt-1 h-9 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-center text-zinc-100"
+                            className="mt-1 h-10 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-center text-base text-zinc-100"
                           />
                         </div>
                       </div>

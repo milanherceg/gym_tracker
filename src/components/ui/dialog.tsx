@@ -33,11 +33,16 @@ interface DialogContentProps
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, sheet = false, ...props }, ref) => (
+>(({ className, children, sheet = false, style, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      style={
+        sheet
+          ? { paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)', ...style }
+          : style
+      }
       className={cn(
         sheet
           ? 'fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border-t border-zinc-800 bg-zinc-900 p-5 shadow-2xl'

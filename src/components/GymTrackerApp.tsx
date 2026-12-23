@@ -245,7 +245,10 @@ export function GymTrackerApp({
   return (
     <div className="flex min-h-dvh flex-col">
       {/* Top App Header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-zinc-800/80 bg-zinc-950/90 px-4 py-3 backdrop-blur-md">
+      <header
+        className="fixed top-0 left-1/2 z-40 flex w-full max-w-md -translate-x-1/2 items-center justify-between border-b border-zinc-800/80 bg-zinc-950/90 px-4 pb-3 backdrop-blur-md"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}
+      >
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-zinc-900">
             <ShieldCheck className="h-5 w-5 text-emerald-400" />
@@ -285,7 +288,10 @@ export function GymTrackerApp({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 px-4 pt-4">
+      <main
+        className="flex-1 px-4"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 76px)' }}
+      >
         {tab === 'today' && (
           <TodayView
             templates={templates}
@@ -345,7 +351,8 @@ export function GymTrackerApp({
       {/* Bottom Navigation */}
       <nav
         aria-label="Glavna navigacija"
-        className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-zinc-800 bg-zinc-950/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+        className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-zinc-800 bg-zinc-950/95 px-2 backdrop-blur-md"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
       >
         <div className="grid grid-cols-3">
           {[

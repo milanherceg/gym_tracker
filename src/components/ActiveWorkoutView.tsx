@@ -273,8 +273,11 @@ export function ActiveWorkoutView({
 
   return (
     <div className="min-h-dvh pb-36">
-      {/* Sticky Focus Header */}
-      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 px-4 py-3 backdrop-blur-md">
+      {/* Fixed Safe-Area Focus Header */}
+      <header
+        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-zinc-800 bg-zinc-950/95 px-4 pb-3 backdrop-blur-md"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
             <Timer className="h-4 w-4" />
@@ -291,13 +294,17 @@ export function ActiveWorkoutView({
                 size="sm"
                 variant="outline"
                 onClick={() => setSwapOpen(true)}
-                className="gap-1.5"
+                className="min-h-[40px] gap-1.5 px-3.5"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5" />
                 Zamijeni
               </Button>
             )}
-            <Button size="sm" onClick={() => setPostCheckOpen(true)}>
+            <Button
+              size="sm"
+              onClick={() => setPostCheckOpen(true)}
+              className="min-h-[40px] px-3.5"
+            >
               Završi
             </Button>
           </div>
@@ -314,7 +321,10 @@ export function ActiveWorkoutView({
         </p>
       </header>
 
-      <div className="space-y-4 px-4 pt-4">
+      <div
+        className="space-y-4 px-4"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 132px)' }}
+      >
         {/* Green Safety Bar */}
         <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/40 p-3.5">
           <div className="flex items-start gap-2.5">
@@ -496,7 +506,10 @@ export function ActiveWorkoutView({
 
       {/* Automatic Rest Timer Bar */}
       {restRemaining !== null && (
-        <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-emerald-500/30 bg-zinc-900/95 px-4 py-3 backdrop-blur-md">
+        <div
+          className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-emerald-500/30 bg-zinc-900/95 px-4 pt-3 backdrop-blur-md"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
+        >
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">

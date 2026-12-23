@@ -65,7 +65,7 @@ export function LoadStepper({ equipmentType, value, step, onChange }: LoadSteppe
           onKeyDown={(e) => {
             if (e.key === 'Enter') commitEdit();
           }}
-          className="h-11 w-24 rounded-xl border border-emerald-500 bg-zinc-950 px-2 text-center text-sm font-bold text-zinc-50 focus:outline-none"
+          className="h-11 w-24 rounded-xl border border-emerald-500 bg-zinc-950 px-2 text-center text-base font-bold text-zinc-50 focus:outline-none"
         />
       ) : (
         <button
