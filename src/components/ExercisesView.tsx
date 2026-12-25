@@ -229,22 +229,27 @@ export function ExercisesView({
   }
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-5 pb-32">
+      {/* iOS 18 Page Header */}
+      <h2 className="text-3xl font-extrabold tracking-tight text-white">
+        Vježbe
+      </h2>
+
       {/* Pill Segmented Control */}
       <div
         role="tablist"
         aria-label="Vježbe i predlošci"
-        className="grid grid-cols-2 rounded-2xl border border-white/[0.08] bg-zinc-900/70 p-1 backdrop-blur-xl"
+        className="grid grid-cols-2 rounded-2xl border border-white/[0.09] bg-[#141417] p-1"
       >
         <button
           type="button"
           role="tab"
           aria-selected={segment === 'templates'}
           onClick={() => setSegment('templates')}
-          className={`min-h-[40px] rounded-xl text-sm font-semibold transition-all active:scale-[0.97] ${
+          className={`min-h-[42px] rounded-xl text-sm font-bold transition-all active:scale-[0.97] ${
             segment === 'templates'
-              ? 'bg-emerald-500 text-zinc-950 shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-100'
+              ? 'bg-emerald-500 text-black shadow-sm'
+              : 'text-zinc-400 hover:text-white'
           }`}
         >
           Predlošci
@@ -254,10 +259,10 @@ export function ExercisesView({
           role="tab"
           aria-selected={segment === 'catalog'}
           onClick={() => setSegment('catalog')}
-          className={`min-h-[40px] rounded-xl text-sm font-semibold transition-all active:scale-[0.97] ${
+          className={`min-h-[42px] rounded-xl text-sm font-bold transition-all active:scale-[0.97] ${
             segment === 'catalog'
-              ? 'bg-emerald-500 text-zinc-950 shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-100'
+              ? 'bg-emerald-500 text-black shadow-sm'
+              : 'text-zinc-400 hover:text-white'
           }`}
         >
           Katalog
@@ -505,7 +510,7 @@ export function ExercisesView({
           if (!open) setPreviewTemplate(null);
         }}
       >
-        <DialogContent sheet>
+        <DialogContent sheet onOpenAutoFocus={(e) => e.preventDefault()}>
           {previewTemplate && (
             <>
               <DialogHeader>
@@ -562,7 +567,7 @@ export function ExercisesView({
           if (!open) setEditingTemplate(null);
         }}
       >
-        <DialogContent sheet>
+        <DialogContent sheet onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle>
               {templates.some((t) => t.id === editingTemplate?.id)
@@ -748,7 +753,7 @@ export function ExercisesView({
           if (!open) setEditingEx(null);
         }}
       >
-        <DialogContent sheet>
+        <DialogContent sheet onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle>{isNewEx ? 'Nova vježba' : 'Uredi vježbu'}</DialogTitle>
             <DialogDescription>

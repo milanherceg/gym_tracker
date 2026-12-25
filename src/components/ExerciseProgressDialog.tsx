@@ -93,7 +93,7 @@ export function ExerciseProgressDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent sheet>
+      <DialogContent sheet onOpenAutoFocus={(e) => e.preventDefault()}>
         {exercise && (
           <>
             <DialogHeader>
@@ -190,7 +190,7 @@ export function ExerciseProgressDialog({
                         cy={y}
                         r={4}
                         fill="#10b981"
-                        stroke="#050507"
+                        stroke="#000000"
                         strokeWidth="2"
                       />
                     ))}

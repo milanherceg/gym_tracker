@@ -1,7 +1,16 @@
 import { asc, desc, eq } from 'drizzle-orm';
-import { db, exercises, stretchLogs, templates, workoutLogs, workoutSets } from '@/db';
+import {
+  backRoutineLogs,
+  db,
+  exercises,
+  stretchLogs,
+  templates,
+  workoutLogs,
+  workoutSets,
+} from '@/db';
 import { ensureUserSeeded } from '@/lib/seed-user';
 import type {
+  BackRoutineLog,
   Exercise,
   StretchLog,
   WorkoutLog,
@@ -14,12 +23,13 @@ export interface UserAppData {
   templates: WorkoutTemplate[];
   workoutLogs: WorkoutLog[];
   stretchLogs: StretchLog[];
+  backRoutineLogs: BackRoutineLog[];
 }
 
 export async function loadUserAppData(userId: string): Promise<UserAppData> {
   await ensureUserSeeded(userId);
 
-  const [exRows, tplRows, logRows, setRows, stretchRows] = await Promise.all([
+  const [exRows, tplRows, logRows, setRows, stretchRows, backRoutineRows] = await Promise.all([
     db.select().from(exercises).where(eq(exercises.userId, userId)).orderBy(asc(exercises.name)),
     db
       .select()
@@ -41,6 +51,11 @@ export async function loadUserAppData(userId: string): Promise<UserAppData> {
       .from(stretchLogs)
       .where(eq(stretchLogs.userId, userId))
       .orderBy(desc(stretchLogs.completedAt)),
+    db
+      .select()
+      .from(backRoutineLogs)
+      .where(eq(backRoutineLogs.userId, userId))
+      .orderBy(desc(backRoutineLogs.completedAt)),
   ]);
 
   const setsByLog = new Map<string, WorkoutSetLog[]>();
@@ -98,6 +113,11 @@ export async function loadUserAppData(userId: string): Promise<UserAppData> {
       id: s.id,
       completedAt: s.completedAt.toISOString(),
       durationSeconds: s.durationSeconds,
+    })),
+    backRoutineLogs: backRoutineRows.map((b) => ({
+      id: b.id,
+      completedAt: b.completedAt.toISOString(),
+      durationSeconds: b.durationSeconds,
     })),
   };
 }

@@ -42,11 +42,18 @@ import {
   setWatchShortcutName,
   triggerAppleWatchTimer,
 } from '@/lib/watch-shortcut';
-import type { Exercise, StretchLog, WorkoutLog, WorkoutTemplate } from '@/types';
+import type {
+  BackRoutineLog,
+  Exercise,
+  StretchLog,
+  WorkoutLog,
+  WorkoutTemplate,
+} from '@/types';
 
 interface HistoryViewProps {
   workoutLogs: WorkoutLog[];
   stretchLogs: StretchLog[];
+  backRoutineLogs: BackRoutineLog[];
   exercises: Exercise[];
   templates: WorkoutTemplate[];
   hasPin: boolean;
@@ -65,6 +72,7 @@ const WEEKDAY_LABELS = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
 export function HistoryView({
   workoutLogs,
   stretchLogs,
+  backRoutineLogs,
   exercises,
   templates,
   hasPin,
@@ -102,14 +110,50 @@ export function HistoryView({
     [stretchLogs]
   );
 
-  const stretchOnlyLogs = useMemo(() => {
+  const backRoutineDateKeys = useMemo(
+    () => new Set(backRoutineLogs.map((b) => getLocalDateKey(b.completedAt))),
+    [backRoutineLogs]
+  );
+
+  const standaloneRoutineLogs = useMemo(() => {
     const workoutDateKeys = new Set(
       workoutLogs.map((w) => getLocalDateKey(w.completedAt))
     );
-    return stretchLogs.filter(
-      (s) => !workoutDateKeys.has(getLocalDateKey(s.completedAt))
+
+    const entries: Array<{
+      id: string;
+      kind: 'stretch' | 'back';
+      completedAt: string;
+      durationSeconds: number;
+    }> = [];
+
+    for (const s of stretchLogs) {
+      if (!workoutDateKeys.has(getLocalDateKey(s.completedAt))) {
+        entries.push({
+          id: `stretch-${s.id}`,
+          kind: 'stretch',
+          completedAt: s.completedAt,
+          durationSeconds: s.durationSeconds,
+        });
+      }
+    }
+
+    for (const b of backRoutineLogs) {
+      if (!workoutDateKeys.has(getLocalDateKey(b.completedAt))) {
+        entries.push({
+          id: `back-${b.id}`,
+          kind: 'back',
+          completedAt: b.completedAt,
+          durationSeconds: b.durationSeconds,
+        });
+      }
+    }
+
+    return entries.sort(
+      (a, b) =>
+        new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime()
     );
-  }, [stretchLogs, workoutLogs]);
+  }, [stretchLogs, backRoutineLogs, workoutLogs]);
 
   const weeklyCount = useMemo(
     () => getWeeklyWorkoutCount(workoutLogs),
@@ -218,12 +262,12 @@ export function HistoryView({
   }
 
   return (
-    <div className="space-y-4 pb-28">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold tracking-tight text-zinc-50">Povijest</h2>
-          <p className="text-xs text-zinc-400">
-            Kronološki pregled treninga i istezanja
+    <div className="space-y-5 pb-32">
+      <div className="flex items-start justify-between gap-2">
+        <div className="space-y-1">
+          <h2 className="text-3xl font-extrabold tracking-tight text-white">Povijest</h2>
+          <p className="text-sm text-zinc-400">
+            Kronološki pregled treninga i rutina
           </p>
         </div>
 
@@ -278,7 +322,7 @@ export function HistoryView({
                   (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
                 )
               }
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-zinc-950/80 text-zinc-300 transition-all hover:bg-white/[0.08] active:scale-[0.97]"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-[#0c0c0f] text-zinc-300 transition-all hover:bg-white/[0.08] active:scale-[0.97]"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -293,7 +337,7 @@ export function HistoryView({
                   (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
                 )
               }
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-zinc-950/80 text-zinc-300 transition-all hover:bg-white/[0.08] active:scale-[0.97]"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-[#0c0c0f] text-zinc-300 transition-all hover:bg-white/[0.08] active:scale-[0.97]"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -328,7 +372,7 @@ export function HistoryView({
                   }
                   className={`relative flex h-9 flex-col items-center justify-center rounded-xl text-xs tabular-nums transition-all ${
                     logId
-                      ? 'cursor-pointer bg-zinc-950/90 font-semibold text-zinc-100 hover:bg-white/[0.08] active:scale-[0.96]'
+                      ? 'cursor-pointer bg-[#0c0c0f] font-semibold text-white hover:bg-white/[0.08] active:scale-[0.96]'
                       : 'cursor-default text-zinc-500'
                   } ${isToday ? 'ring-1 ring-white/25' : ''}`}
                 >
@@ -345,7 +389,7 @@ export function HistoryView({
 
       {/* Workout Logs List */}
       <div className="space-y-3">
-        {workoutLogs.length === 0 && stretchOnlyLogs.length === 0 ? (
+        {workoutLogs.length === 0 && standaloneRoutineLogs.length === 0 ? (
           <Card>
             <CardContent className="p-6 text-center text-sm text-zinc-400">
               Još nema spremljenih treninga. Započni prvi trening na kartici Danas.
@@ -356,7 +400,9 @@ export function HistoryView({
             {workoutLogs.map((log) => {
               const isExpanded = expandedId === log.id;
               const completedSets = log.sets.filter((s) => s.completed);
-              const hasStretchOnDay = stretchDateKeys.has(getLocalDateKey(log.completedAt));
+              const dateKey = getLocalDateKey(log.completedAt);
+              const hasStretchOnDay = stretchDateKeys.has(dateKey);
+              const hasBackOnDay = backRoutineDateKeys.has(dateKey);
 
               const grouped = new Map<string, typeof log.sets>();
               for (const s of log.sets) {
@@ -383,6 +429,11 @@ export function HistoryView({
                         <p className="truncate text-base font-semibold tracking-tight text-zinc-50">
                           {log.templateName}
                         </p>
+                        {hasBackOnDay && (
+                          <Badge variant="default" className="shrink-0">
+                            Leđa ✓
+                          </Badge>
+                        )}
                         {hasStretchOnDay && (
                           <Badge variant="default" className="shrink-0">
                             Istezanje ✓
@@ -409,7 +460,7 @@ export function HistoryView({
                   </button>
 
                   {isExpanded && (
-                    <div className="space-y-2.5 border-t border-white/[0.06] bg-zinc-950/60 p-4 text-xs">
+                    <div className="space-y-2.5 border-t border-white/[0.06] bg-black/50 p-4 text-xs">
                       <div className="space-y-2">
                         {Array.from(grouped.entries()).map(([exId, sets]) => {
                           const ex = exerciseMap.get(exId);
@@ -473,26 +524,26 @@ export function HistoryView({
               );
             })}
 
-            {stretchOnlyLogs.map((sLog) => (
-              <Card key={sLog.id}>
+            {standaloneRoutineLogs.map((entry) => (
+              <Card key={entry.id}>
                 <div className="flex items-center justify-between gap-3 p-4">
                   <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate text-sm font-semibold text-zinc-100">
-                        Kratko istezanje
+                        {entry.kind === 'back' ? 'Stabilizacija leđa' : 'Kratko istezanje'}
                       </p>
                       <Badge variant="default" className="shrink-0">
-                        Istezanje ✓
+                        {entry.kind === 'back' ? 'Leđa ✓' : 'Istezanje ✓'}
                       </Badge>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums text-zinc-400">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3.5 w-3.5" />
-                        {formatCroatianDate(sLog.completedAt)}
+                        {formatCroatianDate(entry.completedAt)}
                       </span>
                       <span className="flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5" />
-                        {formatDuration(sLog.durationSeconds)}
+                        {formatDuration(entry.durationSeconds)}
                       </span>
                     </div>
                   </div>
@@ -505,7 +556,7 @@ export function HistoryView({
 
       {/* Settings Bottom Sheet (NO email displayed anywhere) */}
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent sheet>
+        <DialogContent sheet onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Settings className="h-4.5 w-4.5 text-emerald-400" />

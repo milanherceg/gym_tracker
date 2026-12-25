@@ -3,10 +3,20 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { db, exercises, stretchLogs, symptomLogs, templates, workoutLogs, workoutSets } from '@/db';
+import {
+  backRoutineLogs,
+  db,
+  exercises,
+  stretchLogs,
+  symptomLogs,
+  templates,
+  workoutLogs,
+  workoutSets,
+} from '@/db';
 import { SEED_EXERCISES, SEED_TEMPLATES } from '@/db/seed';
 import { createClient } from '@/lib/supabase/server';
 import type {
+  BackRoutineLog,
   Exercise,
   PostCheck,
   StretchLog,
@@ -401,6 +411,27 @@ export async function saveStretchLogAction(durationSeconds: number): Promise<Str
   const userId = await requireUserId();
   const [inserted] = await db
     .insert(stretchLogs)
+    .values({
+      userId,
+      completedAt: new Date(),
+      durationSeconds: Math.max(1, Math.round(durationSeconds)),
+    })
+    .returning();
+
+  revalidatePath('/');
+  return {
+    id: inserted.id,
+    completedAt: inserted.completedAt.toISOString(),
+    durationSeconds: inserted.durationSeconds,
+  };
+}
+
+export async function saveBackRoutineLogAction(
+  durationSeconds: number
+): Promise<BackRoutineLog> {
+  const userId = await requireUserId();
+  const [inserted] = await db
+    .insert(backRoutineLogs)
     .values({
       userId,
       completedAt: new Date(),

@@ -67,7 +67,7 @@ export function PinLockScreen({ expectedPin, onUnlock, onSignOut }: PinLockScree
 
   return (
     <div
-      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col items-center justify-between bg-zinc-950 px-6"
+      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col items-center justify-between bg-black px-6"
       style={{
         paddingTop: 'calc(env(safe-area-inset-top) + 32px)',
         paddingBottom: 'calc(env(safe-area-inset-bottom) + 32px)',
@@ -169,7 +169,7 @@ export function PinSettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent sheet>
+      <DialogContent sheet onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-emerald-400" />

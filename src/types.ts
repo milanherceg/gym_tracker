@@ -110,4 +110,10 @@ export interface StretchLog {
   durationSeconds: number;
 }
 
+export interface BackRoutineLog {
+  id: string;
+  completedAt: string;
+  durationSeconds: number;
+}
+
 export type NavTab = 'today' | 'exercises' | 'history';

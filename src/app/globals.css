@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --background: #050507;
-  --foreground: #fafafa;
-  --card: #121216;
-  --card-foreground: #fafafa;
-  --muted: #1e1e24;
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #141417;
+  --card-foreground: #ffffff;
+  --muted: #1c1c21;
   --muted-foreground: #a1a1aa;
-  --border: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.09);
   --primary: #10b981;
   --primary-foreground: #052e16;
   --destructive: #ef4444;

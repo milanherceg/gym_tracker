@@ -17,7 +17,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-50 bg-black/75 backdrop-blur-xs',
+      'fixed inset-0 z-50 bg-black/80 backdrop-blur-sm',
       className
     )}
     {...props}
@@ -33,11 +33,15 @@ interface DialogContentProps
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, sheet = false, style, ...props }, ref) => (
+>(({ className, children, sheet = false, style, onOpenAutoFocus, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      onOpenAutoFocus={(e) => {
+        e.preventDefault();
+        onOpenAutoFocus?.(e);
+      }}
       style={
         sheet
           ? { paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)', ...style }
@@ -45,8 +49,8 @@ const DialogContent = React.forwardRef<
       }
       className={cn(
         sheet
-          ? 'fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border-t border-white/[0.08] bg-zinc-900/95 px-5 pt-3 shadow-2xl backdrop-blur-xl'
-          : 'fixed left-1/2 top-1/2 z-50 max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-3xl border border-white/[0.08] bg-zinc-900/95 p-5 shadow-2xl backdrop-blur-xl',
+          ? 'fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[32px] border-t border-white/[0.1] bg-[#141417]/98 px-5 pt-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_-20px_60px_rgba(0,0,0,0.65)] backdrop-blur-2xl'
+          : 'fixed left-1/2 top-1/2 z-50 max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-[28px] border border-white/[0.1] bg-[#141417]/98 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_24px_80px_rgba(0,0,0,0.7)] backdrop-blur-2xl',
         className
       )}
       {...props}

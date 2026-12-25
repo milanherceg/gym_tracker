@@ -261,10 +261,10 @@ export function StretchPlayerView({
   const isFirstStep = !transition && stretchIndex === 0 && side !== 'right';
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#050507]">
+    <div className="flex min-h-dvh flex-col bg-black">
       {/* Minimal Fixed Safe-Area Header (NO finish button here) */}
       <header
-        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-white/[0.06] bg-[#050507]/85 px-4 pb-3 backdrop-blur-xl"
+        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-white/[0.08] bg-black/85 px-5 pb-3 backdrop-blur-2xl"
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)' }}
       >
         <div className="mb-2.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
@@ -456,7 +456,7 @@ export function StretchPlayerView({
               )}
 
               {/* Concise Two-Line Cue Card: Položaj + Disanje */}
-              <div className="w-full max-w-sm space-y-3 rounded-3xl border border-white/[0.08] bg-zinc-900/65 p-4 text-left backdrop-blur-xl">
+              <div className="w-full max-w-sm space-y-3 rounded-[28px] border border-white/[0.09] bg-[#141417] p-5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                     Položaj

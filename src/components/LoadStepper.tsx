@@ -58,7 +58,6 @@ export function LoadStepper({ equipmentType, value, step, onChange }: LoadSteppe
           type="number"
           inputMode="decimal"
           step="any"
-          autoFocus
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commitEdit}

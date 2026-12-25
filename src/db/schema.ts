@@ -122,3 +122,12 @@ export const stretchLogs = pgTable('stretch_logs', {
   completedAt: timestamp('completed_at', { withTimezone: true }).notNull().defaultNow(),
   durationSeconds: integer('duration_seconds').notNull(),
 });
+
+export const backRoutineLogs = pgTable('back_routine_logs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => authUsers.id, { onDelete: 'cascade' }),
+  completedAt: timestamp('completed_at', { withTimezone: true }).notNull().defaultNow(),
+  durationSeconds: integer('duration_seconds').notNull(),
+});

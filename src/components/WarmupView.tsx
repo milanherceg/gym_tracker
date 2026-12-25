@@ -40,10 +40,10 @@ export function WarmupView({
   const progressPct = items.length > 0 ? Math.round((doneCount / items.length) * 100) : 0;
 
   return (
-    <div className="min-h-dvh bg-[#050507] pb-36">
+    <div className="min-h-dvh bg-black pb-36">
       {/* Fixed Safe-Area Header */}
       <header
-        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-white/[0.06] bg-[#050507]/85 px-4 pb-3 backdrop-blur-xl"
+        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-white/[0.08] bg-black/85 px-5 pb-3 backdrop-blur-2xl"
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)' }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -82,8 +82,8 @@ export function WarmupView({
 
       {/* Warm-up cards */}
       <main
-        className="space-y-3 px-4"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 92px)' }}
+        className="space-y-3 px-5"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 94px)' }}
       >
         <p className="px-1 text-xs text-zinc-400">
           Kratko zagrijavanje (3–5 min) prilagođeno današnjem treningu.
@@ -96,10 +96,10 @@ export function WarmupView({
               key={item.id}
               type="button"
               onClick={() => toggleItem(item.id)}
-              className={`flex w-full items-start gap-3.5 rounded-3xl border p-4 text-left backdrop-blur-xl transition-all active:scale-[0.97] ${
+              className={`flex w-full items-start gap-3.5 rounded-[28px] border p-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all active:scale-[0.97] ${
                 isDone
-                  ? 'border-emerald-500/35 bg-emerald-950/20'
-                  : 'border-white/[0.08] bg-zinc-900/65 hover:border-white/[0.14]'
+                  ? 'border-emerald-500/35 bg-emerald-950/25'
+                  : 'border-white/[0.09] bg-[#141417] hover:border-white/[0.15]'
               }`}
             >
               <div
@@ -143,7 +143,7 @@ export function WarmupView({
 
       {/* Fixed Frosted Bottom Action Dock */}
       <div
-        className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-white/[0.08] bg-[#050507]/85 px-4 pt-3 backdrop-blur-xl"
+        className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-white/10 bg-black/85 px-5 pt-3 backdrop-blur-2xl"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
       >
         <div className="flex flex-col gap-2">

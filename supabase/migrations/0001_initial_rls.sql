@@ -79,6 +79,14 @@ create table if not exists public.stretch_logs (
   duration_seconds integer not null
 );
 
+-- 7. back_routine_logs
+create table if not exists public.back_routine_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  completed_at timestamptz not null default now(),
+  duration_seconds integer not null
+);
+
 -- Indexes for user_id and common queries
 create index if not exists idx_exercises_user_id on public.exercises (user_id);
 create index if not exists idx_templates_user_id on public.templates (user_id, sort_order);
@@ -87,6 +95,7 @@ create index if not exists idx_workout_sets_user_log on public.workout_sets (use
 create index if not exists idx_workout_sets_user_ex on public.workout_sets (user_id, exercise_id);
 create index if not exists idx_symptom_logs_user_log on public.symptom_logs (user_id, workout_log_id);
 create index if not exists idx_stretch_logs_user_completed on public.stretch_logs (user_id, completed_at desc);
+create index if not exists idx_back_routine_logs_user_completed on public.back_routine_logs (user_id, completed_at desc);
 
 -- Enable Row Level Security on every user-owned table
 alter table public.exercises enable row level security;
@@ -95,6 +104,7 @@ alter table public.workout_logs enable row level security;
 alter table public.workout_sets enable row level security;
 alter table public.symptom_logs enable row level security;
 alter table public.stretch_logs enable row level security;
+alter table public.back_routine_logs enable row level security;
 
 -- RLS Policies: authenticated users can only access their own rows
 -- exercises
@@ -161,4 +171,12 @@ create policy "stretch_logs_update_own" on public.stretch_logs for update to aut
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 create policy "stretch_logs_delete_own" on public.stretch_logs for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- back_routine_logs
+create policy "back_routine_logs_select_own" on public.back_routine_logs for select to authenticated
+  using ((select auth.uid()) = user_id);
+create policy "back_routine_logs_insert_own" on public.back_routine_logs for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+create policy "back_routine_logs_delete_own" on public.back_routine_logs for delete to authenticated
   using ((select auth.uid()) = user_id);

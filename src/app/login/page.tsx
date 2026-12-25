@@ -62,12 +62,12 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col justify-center bg-[#050507] px-5 py-10">
+    <main className="flex min-h-dvh flex-col justify-center bg-black px-5 py-10">
       <div className="mb-8 flex flex-col items-center text-center">
-        <div className="relative mb-4 flex h-16 w-16 items-center justify-center rounded-3xl border border-emerald-500/30 bg-zinc-900/75 shadow-xl shadow-emerald-950/35 backdrop-blur-xl">
+        <div className="relative mb-4 flex h-16 w-16 items-center justify-center rounded-3xl border border-emerald-500/30 bg-[#141417] shadow-xl shadow-emerald-950/35">
           <Dumbbell className="h-8 w-8 -rotate-45 text-emerald-400" />
         </div>
-        <h1 className="text-3xl font-bold tracking-tight text-zinc-50">
+        <h1 className="text-3xl font-extrabold tracking-tight text-white">
           Gym
         </h1>
         <p className="mt-1.5 text-sm text-zinc-400">
