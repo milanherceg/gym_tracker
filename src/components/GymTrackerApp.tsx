@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays,
   CheckCircle2,
@@ -38,7 +38,9 @@ import { TodayView } from '@/components/TodayView';
 import { WarmupView } from '@/components/WarmupView';
 import { Button } from '@/components/ui/button';
 import { formatDuration } from '@/labels';
+import { getWeeklyWorkoutCount } from '@/lib/progress';
 import { unlockStretchAudio } from '@/lib/stretch-audio';
+import { blurActiveElement } from '@/lib/utils';
 import type {
   ActiveWorkoutDraft,
   BackRoutineLog,
@@ -101,6 +103,11 @@ export function GymTrackerApp({
   const [locked, setLocked] = useState(false);
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const [progressExerciseId, setProgressExerciseId] = useState<string | null>(null);
+
+  const weeklyCount = useMemo(
+    () => getWeeklyWorkoutCount(workoutLogs),
+    [workoutLogs]
+  );
 
   // Workout flow state
   const draftKey = `${DRAFT_KEY_PREFIX}${userId}`;
@@ -328,41 +335,46 @@ export function GymTrackerApp({
         }}
       >
         <div className="w-full max-w-sm space-y-6">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/15 shadow-lg shadow-emerald-500/10">
-            <CheckCircle2 className="h-10 w-10 text-emerald-400" />
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl border border-[#D4FF00]/45 bg-[#D4FF00]/10 volt-segment-glow">
+            <CheckCircle2 className="h-10 w-10 text-[#D4FF00]" />
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-3xl font-extrabold tracking-tight text-white">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#D4FF00]">
+              Završeno
+            </p>
+            <h2 className="font-display text-4xl font-extrabold uppercase tracking-tight text-white">
               Trening spremljen ✓
             </h2>
-            <p className="text-base font-medium text-zinc-200">
+            <p className="font-display text-xl font-bold uppercase tracking-tight text-zinc-300">
               {completedWorkoutSummary.templateName}
             </p>
-            <p className="text-sm tabular-nums text-zinc-400">
-              Trajanje: {formatDuration(completedWorkoutSummary.durationSeconds)}
+            <p className="font-mono text-xs tabular-nums text-zinc-400">
+              TRAJANJE {formatDuration(completedWorkoutSummary.durationSeconds)}
             </p>
           </div>
 
           <div className="space-y-3 pt-2">
             <Button
               size="lg"
-              variant="secondary"
+              variant="outline"
               className="w-full"
               onClick={() => {
+                blurActiveElement();
                 unlockStretchAudio();
                 setCompletedWorkoutSummary(null);
                 setInStretchMode(true);
               }}
             >
-              <Wind className="h-4 w-4 text-emerald-400" />
-              Kratko istezanje (~5 min)
+              <Wind className="h-4 w-4 text-[#D4FF00]" />
+              Istezanje (5 min)
             </Button>
 
             <Button
               size="lg"
               className="w-full"
               onClick={() => {
+                blurActiveElement();
                 setCompletedWorkoutSummary(null);
                 setTab('today');
               }}
@@ -377,34 +389,62 @@ export function GymTrackerApp({
 
   return (
     <div className="flex min-h-dvh flex-col bg-black">
-      {/* Minimal OLED App Header (NO email anywhere) */}
+      {/* Minimal Swiss Athletic Top Header (NO email anywhere) */}
       <header
-        className="fixed top-0 left-1/2 z-40 flex w-full max-w-md -translate-x-1/2 items-center justify-between border-b border-white/[0.06] bg-black/80 px-5 pb-3 backdrop-blur-2xl"
+        className="fixed top-0 left-1/2 z-40 flex w-full max-w-md -translate-x-1/2 items-center justify-between border-b border-white/[0.12] bg-black/90 px-5 pb-3 backdrop-blur-xl"
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)' }}
       >
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10">
-            <Dumbbell className="h-4.5 w-4.5 -rotate-45 text-emerald-400" />
-          </div>
-          <h1 className="text-lg font-extrabold tracking-tight text-white">Gym</h1>
-        </div>
+        <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold uppercase leading-none tracking-tight text-white">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-[2px] bg-[#D4FF00] volt-segment-glow"
+          />
+          GYM
+        </h1>
 
-        {storedPin && (
-          <button
-            type="button"
-            onClick={() => setPinDialogOpen(true)}
-            aria-label="Postavke PIN-a"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 transition-all active:scale-[0.97]"
+        <div className="flex items-center gap-3">
+          <div
+            aria-label={`Tjedni ritam: ${weeklyCount} od 4 treninga`}
+            className="flex items-center gap-2.5"
           >
-            <Lock className="h-4 w-4" />
-          </button>
-        )}
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] tabular-nums text-zinc-300">
+              TJEDAN <span className="text-white">{weeklyCount}</span>
+              <span className="text-zinc-500"> / 4</span>
+            </span>
+            <div className="flex items-center gap-1" aria-hidden="true">
+              {[0, 1, 2, 3].map((idx) => (
+                <span
+                  key={idx}
+                  className={`h-1.5 w-3.5 rounded-[1px] transition-colors ${
+                    idx < weeklyCount
+                      ? 'bg-[#D4FF00] volt-segment-glow'
+                      : 'bg-white/[0.12]'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
+          {storedPin && (
+            <button
+              type="button"
+              onClick={() => {
+                blurActiveElement();
+                setPinDialogOpen(true);
+              }}
+              aria-label="Postavke PIN-a"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.12] bg-[#0C0C0E] text-[#D4FF00] transition-transform duration-100 active:scale-[0.97]"
+            >
+              <Lock className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Main Content */}
       <main
         className="flex-1 px-5"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 74px)' }}
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 68px)' }}
       >
         {tab === 'today' && (
           <TodayView
@@ -485,13 +525,13 @@ export function GymTrackerApp({
         )}
       </main>
 
-      {/* Floating Frosted Translucent Pill Bottom Navigation */}
+      {/* High-Contrast Docked Bottom Navigation */}
       <nav
         aria-label="Glavna navigacija"
-        className="pointer-events-none fixed inset-x-0 z-30 mx-auto max-w-md px-4"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 8px)' }}
+        className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-white/[0.12] bg-black/90 backdrop-blur-xl"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 8px)' }}
       >
-        <div className="pointer-events-auto grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-zinc-900/85 p-1.5 shadow-2xl shadow-black/90 backdrop-blur-2xl">
+        <div className="grid grid-cols-3">
           {[
             { id: 'today' as const, label: 'Danas', icon: CalendarDays },
             { id: 'exercises' as const, label: 'Vježbe', icon: Dumbbell },
@@ -503,14 +543,21 @@ export function GymTrackerApp({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
-                className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-all active:scale-[0.97] ${
-                  active
-                    ? 'bg-emerald-500/15 text-emerald-400 shadow-[inset_0_1px_0_rgba(16,185,129,0.25)]'
-                    : 'text-zinc-400 hover:text-white'
+                onClick={() => {
+                  blurActiveElement();
+                  setTab(item.id);
+                }}
+                className={`relative flex min-h-[56px] flex-col items-center justify-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-transform duration-100 active:scale-[0.97] ${
+                  active ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
                 }`}
               >
-                <Icon className="h-5 w-5" />
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-7 top-0 h-[2px] transition-opacity ${
+                    active ? 'bg-[#D4FF00] opacity-100 volt-segment-glow' : 'opacity-0'
+                  }`}
+                />
+                <Icon className={`h-5 w-5 ${active ? 'text-[#D4FF00]' : ''}`} />
                 <span>{item.label}</span>
               </button>
             );

@@ -16,8 +16,7 @@ export default function AppleIcon() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background:
-            'radial-gradient(circle at 50% 42%, #13251d 0%, #09090b 70%)',
+          background: '#000000',
         }}
       >
         <svg
@@ -35,7 +34,7 @@ export default function AppleIcon() {
               width="88"
               height="20"
               rx="10"
-              fill="#10b981"
+              fill="#D4FF00"
             />
             {/* Left inner plate */}
             <rect
@@ -44,7 +43,7 @@ export default function AppleIcon() {
               width="24"
               height="96"
               rx="10"
-              fill="#10b981"
+              fill="#D4FF00"
             />
             {/* Left outer plate */}
             <rect
@@ -53,7 +52,7 @@ export default function AppleIcon() {
               width="18"
               height="64"
               rx="9"
-              fill="#34d399"
+              fill="#E5FF66"
             />
             {/* Right inner plate */}
             <rect
@@ -62,7 +61,7 @@ export default function AppleIcon() {
               width="24"
               height="96"
               rx="10"
-              fill="#10b981"
+              fill="#D4FF00"
             />
             {/* Right outer plate */}
             <rect
@@ -71,7 +70,7 @@ export default function AppleIcon() {
               width="18"
               height="64"
               rx="9"
-              fill="#34d399"
+              fill="#E5FF66"
             />
           </g>
         </svg>

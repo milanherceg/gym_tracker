@@ -74,22 +74,26 @@ export function PinLockScreen({ expectedPin, onUnlock, onSignOut }: PinLockScree
       }}
     >
       <div className="flex flex-col items-center text-center">
-        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-500/30 bg-zinc-900">
-          <Lock className="h-7 w-7 text-emerald-400" />
+        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl border border-[#D4FF00]/40 bg-[#0C0C0E]">
+          <Lock className="h-6 w-6 text-[#D4FF00]" />
         </div>
-        <h2 className="text-xl font-bold text-zinc-50">Otključaj aplikaciju</h2>
-        <p className="mt-1 text-xs text-zinc-400">Unesi 4-znamenkasti PIN</p>
+        <h2 className="font-display text-3xl font-extrabold uppercase tracking-tight text-white">
+          Otključaj aplikaciju
+        </h2>
+        <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
+          Unesi 4-znamenkasti PIN
+        </p>
 
         <div className="mt-6 flex gap-4">
           {[0, 1, 2, 3].map((i) => (
             <div
               key={i}
-              className={`h-4 w-4 rounded-full border transition-all ${
+              className={`h-3.5 w-3.5 rounded-[3px] border transition-colors ${
                 error
                   ? 'border-red-500 bg-red-500'
                   : i < digits.length
-                    ? 'border-emerald-400 bg-emerald-400'
-                    : 'border-zinc-700 bg-zinc-900'
+                    ? 'border-[#D4FF00] bg-[#D4FF00] volt-segment-glow'
+                    : 'border-white/20 bg-[#0C0C0E]'
               }`}
             />
           ))}
@@ -172,7 +176,7 @@ export function PinSettingsDialog({
       <DialogContent sheet onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-emerald-400" />
+            <ShieldCheck className="h-5 w-5 text-[#D4FF00]" />
             Brzo zaključavanje PIN-om
           </DialogTitle>
           <DialogDescription>
@@ -197,7 +201,7 @@ export function PinSettingsDialog({
                 setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
                 setError(null);
               }}
-              className="flex min-h-[48px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 text-center text-2xl tracking-[0.6em] text-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              className="flex min-h-[48px] w-full rounded-xl border border-white/[0.12] bg-black px-4 text-center font-mono text-2xl tracking-[0.6em] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4FF00]"
             />
           </div>
 

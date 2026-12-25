@@ -384,13 +384,6 @@ export function BackRoutinePlayerView({
       : 0;
   const strokeDashoffset = CIRCLE_CIRCUMFERENCE * (1 - progressRatio);
 
-  const routineProgressPct = completed
-    ? 100
-    : Math.max(
-        Math.round(((step.exerciseIndex + 1) / totalExercises) * 100),
-        Math.round(((stepIndex + 1) / totalSteps) * 100)
-      );
-
   const isRest = step.kind === 'rest';
 
   const phaseLabel =
@@ -402,34 +395,46 @@ export function BackRoutinePlayerView({
           ? 'OPUSTI / PROMIJENI'
           : 'DRŽI';
 
-  const ringStrokeClass = isRest ? 'text-zinc-500' : 'text-emerald-400';
+  const ringStrokeClass = isRest ? 'text-zinc-700' : 'text-[#D4FF00]';
 
   return (
     <div className="flex min-h-dvh flex-col bg-black">
       {/* Minimal Fixed Safe-Area Header (NO finish button here) */}
       <header
-        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-white/[0.08] bg-black/85 px-5 pb-3 backdrop-blur-2xl"
+        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-white/[0.12] bg-black/95 px-4 pb-3 backdrop-blur-xl"
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}
       >
-        <div className="mb-2.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
-          <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-            style={{ width: `${routineProgressPct}%` }}
-          />
+        <div className="mb-2.5 flex gap-1" aria-hidden="true">
+          {BACK_ROUTINE.map((ex, idx) => {
+            const done = completed || idx < step.exerciseIndex;
+            const current = !completed && idx === step.exerciseIndex;
+            return (
+              <span
+                key={ex.id}
+                className={`h-1 flex-1 rounded-[1px] transition-colors ${
+                  done
+                    ? 'bg-[#D4FF00] volt-segment-glow'
+                    : current
+                      ? 'bg-white'
+                      : 'bg-white/[0.12]'
+                }`}
+              />
+            );
+          })}
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10">
-            <Shield className="h-4 w-4 text-emerald-400" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <Shield className="h-4.5 w-4.5 shrink-0 text-[#D4FF00]" />
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#D4FF00]">
               Stabilizacija leđa
             </p>
-            <p className="text-sm font-bold tabular-nums text-zinc-100">
-              {completed ? 'Završeno' : `Vježba ${step.exerciseIndex + 1} / ${totalExercises}`}
-            </p>
           </div>
+          <p className="font-mono text-xs font-bold tabular-nums tracking-[0.12em] text-white">
+            {completed
+              ? 'GOTOVO'
+              : `${String(step.exerciseIndex + 1).padStart(2, '0')} / ${String(totalExercises).padStart(2, '0')}`}
+          </p>
         </div>
       </header>
 
@@ -437,26 +442,26 @@ export function BackRoutinePlayerView({
       <main
         className="flex flex-1 flex-col items-center justify-center px-5"
         style={{
-          paddingTop: 'calc(env(safe-area-inset-top) + 86px)',
+          paddingTop: 'calc(env(safe-area-inset-top) + 78px)',
           paddingBottom: 'calc(env(safe-area-inset-bottom) + 132px)',
         }}
       >
         {completed ? (
           <div className="flex w-full max-w-sm flex-col items-center space-y-6 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/15 shadow-lg shadow-emerald-500/10">
-              <CheckCircle2 className="h-10 w-10 text-emerald-400" />
+            <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-[#D4FF00]/45 bg-[#D4FF00]/10 volt-segment-glow">
+              <CheckCircle2 className="h-10 w-10 text-[#D4FF00]" />
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-2xl font-extrabold tracking-tight text-white">
+              <h2 className="font-display text-4xl font-extrabold uppercase tracking-tight text-white">
                 Rutina za leđa odrađena ✓
               </h2>
               <p className="text-sm text-zinc-400">
                 Stabilizatori trupa i donjih leđa su aktivirani.
               </p>
-              <p className="text-xs font-medium tabular-nums text-emerald-400">
-                Trajanje: {formatDuration(savedDuration)} ·{' '}
-                {saving ? 'Spremanje...' : 'Spremljeno u povijest'}
+              <p className="font-mono text-xs font-bold uppercase tracking-[0.12em] tabular-nums text-[#D4FF00]">
+                Trajanje {formatDuration(savedDuration)} ·{' '}
+                {saving ? 'Spremanje...' : 'Spremljeno'}
               </p>
             </div>
 
@@ -474,18 +479,18 @@ export function BackRoutinePlayerView({
           </div>
         ) : (
           <div className="flex w-full max-w-sm flex-col items-center space-y-4 text-center">
-            {/* Title + Equipment Pill */}
+            {/* Title + Equipment */}
             <div className="space-y-2">
               {isRest && step.isExerciseChange && (
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-400">
                   Sljedeća vježba
                 </p>
               )}
-              <h2 className="text-2xl font-extrabold leading-tight tracking-tight text-white">
+              <h2 className="font-display text-3xl font-extrabold uppercase leading-tight tracking-tight text-white">
                 {exercise.name}
               </h2>
               <div className="flex justify-center">
-                <span className="inline-flex items-center rounded-full border border-white/[0.1] bg-white/[0.05] px-3 py-1 text-xs font-medium text-zinc-300">
+                <span className="inline-flex items-center rounded-md border border-white/[0.12] bg-[#0C0C0E] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-300">
                   {exercise.equipment}
                 </span>
               </div>
@@ -493,15 +498,15 @@ export function BackRoutinePlayerView({
 
             {/* Hold Counter & Side Badge */}
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <span className="inline-flex items-center rounded-full border border-white/[0.1] bg-[#141417] px-3 py-1 text-xs font-semibold tabular-nums text-zinc-200">
+              <span className="inline-flex items-center rounded-md border border-white/[0.12] bg-[#0C0C0E] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tabular-nums text-zinc-200">
                 Zadržaj {step.holdNumber} / {exercise.holds}
               </span>
               {exercise.hasSides && (
                 <span
-                  className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${
+                  className={`inline-flex items-center rounded-md border px-2.5 py-1 font-mono text-[11px] font-bold uppercase ${
                     isRest
-                      ? 'border-zinc-700 bg-zinc-900 text-zinc-200'
-                      : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
+                      ? 'border-white/[0.12] bg-[#0C0C0E] text-zinc-300'
+                      : 'border-[#D4FF00]/40 bg-[#D4FF00]/12 text-[#D4FF00]'
                   }`}
                 >
                   {getSideLabel(step.side)}
@@ -512,12 +517,12 @@ export function BackRoutinePlayerView({
             {/* Phase Indicator + Focal Countdown Ring */}
             <div className="flex flex-col items-center space-y-2.5 pt-1">
               <span
-                className={`inline-flex items-center rounded-full border px-3.5 py-1 text-[11px] font-bold tracking-wider ${
+                className={`inline-flex items-center rounded-md border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] ${
                   isRest
-                    ? 'border-white/[0.1] bg-zinc-900/90 text-zinc-300'
+                    ? 'border-white/[0.12] bg-[#0C0C0E] text-zinc-300'
                     : status === 'paused'
-                      ? 'border-white/[0.12] bg-zinc-900/90 text-zinc-200'
-                      : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
+                      ? 'border-white/[0.15] bg-[#0C0C0E] text-white'
+                      : 'border-[#D4FF00]/45 bg-[#D4FF00]/12 text-[#D4FF00]'
                 }`}
               >
                 {phaseLabel}
@@ -531,8 +536,8 @@ export function BackRoutinePlayerView({
                     r={CIRCLE_RADIUS}
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="8"
-                    className="text-zinc-800"
+                    strokeWidth="6"
+                    className="text-white/[0.1]"
                   />
                   <circle
                     cx="90"
@@ -540,32 +545,36 @@ export function BackRoutinePlayerView({
                     r={CIRCLE_RADIUS}
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="8"
-                    strokeLinecap="round"
+                    strokeWidth="6"
+                    strokeLinecap="butt"
                     strokeDasharray={CIRCLE_CIRCUMFERENCE}
                     strokeDashoffset={strokeDashoffset}
                     className={`${ringStrokeClass} transition-[stroke-dashoffset] duration-100 ease-linear`}
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-6xl font-extrabold leading-none tabular-nums text-white">
+                  <span className="font-mono text-6xl font-bold leading-none tabular-nums text-white">
                     {displaySeconds}
                   </span>
-                  <span className="mt-1 text-xs font-medium text-zinc-400">
-                    sek.
+                  <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
+                    sek
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Concise Two-Line Cue Card */}
-            <div className="w-full space-y-2 rounded-3xl border border-white/[0.08] bg-[#141417] p-4 text-left">
-              <p className="text-xs leading-snug text-zinc-100">
-                <span className="font-semibold text-zinc-400">Položaj: </span>
+            {/* Concise Two-Line Cue Box */}
+            <div className="w-full space-y-2 rounded-xl border border-white/[0.12] bg-[#0C0C0E] p-4 text-left">
+              <p className="text-xs leading-snug text-zinc-200">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+                  Položaj:{' '}
+                </span>
                 {exercise.position}
               </p>
-              <p className="text-xs leading-snug text-zinc-100">
-                <span className="font-semibold text-emerald-400">Disanje: </span>
+              <p className="text-xs leading-snug text-zinc-200">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#D4FF00]">
+                  Disanje:{' '}
+                </span>
                 {exercise.breathing}
               </p>
             </div>
@@ -573,10 +582,10 @@ export function BackRoutinePlayerView({
         )}
       </main>
 
-      {/* Fixed Frosted Bottom Action Dock */}
+      {/* Fixed Bottom Action Dock */}
       {!completed && (
         <div
-          className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-white/10 bg-black/85 px-5 pt-3 backdrop-blur-2xl"
+          className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-white/[0.12] bg-black/95 px-4 pt-3 backdrop-blur-xl"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
         >
           <div className="flex items-center gap-2">
@@ -596,7 +605,7 @@ export function BackRoutinePlayerView({
               type="button"
               variant={status === 'running' ? 'secondary' : 'default'}
               onClick={handlePrimaryToggle}
-              className="h-12 flex-1 rounded-2xl text-sm font-bold"
+              className="h-12 flex-1 rounded-xl font-display text-lg font-extrabold uppercase tracking-wider"
             >
               {status === 'ready' ? (
                 <>
@@ -620,23 +629,23 @@ export function BackRoutinePlayerView({
               type="button"
               variant="outline"
               onClick={handleSkip}
-              className="h-12 shrink-0 rounded-2xl px-3.5 text-xs font-semibold"
+              className="h-12 shrink-0 rounded-xl px-3.5 font-mono text-[11px] font-bold uppercase"
             >
               Preskoči
               <FastForward className="h-3.5 w-3.5" />
             </Button>
           </div>
 
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-medium tabular-nums text-zinc-500">
+          <div className="mt-2.5 flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] uppercase tracking-[0.12em] tabular-nums text-zinc-500">
               {status === 'ready'
-                ? `${totalExercises} vježbi · ~10 min`
-                : `Proteklo: ${formatDuration(elapsedSeconds)}`}
+                ? `${totalExercises} vježbi · 10 min`
+                : `Proteklo ${formatDuration(elapsedSeconds)}`}
             </span>
             <button
               type="button"
               onClick={openFinishSheet}
-              className="inline-flex min-h-[38px] items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 text-xs font-semibold text-emerald-300 transition-all hover:bg-emerald-500/20 active:scale-[0.97]"
+              className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-white/[0.15] bg-[#0C0C0E] px-4 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-zinc-200 transition-transform duration-100 hover:border-[#D4FF00]/50 hover:text-[#D4FF00] active:scale-[0.97]"
             >
               Završi
             </button>

@@ -57,12 +57,7 @@ export function WheelPicker({ equipmentType, value, onChange }: WheelPickerProps
   const [editing, setEditing] = useState(false);
   const [draftText, setDraftText] = useState('');
 
-  const unitLabel =
-    equipmentType === 'machine'
-      ? 'Oznaka'
-      : equipmentType === 'dumbbell'
-        ? 'kg po ruci'
-        : 'kg';
+  const unitLabel = equipmentType === 'dumbbell' ? 'kg po ruci' : 'kg';
 
   useEffect(() => {
     setVisualIndex(activeIndex);
@@ -84,7 +79,7 @@ export function WheelPicker({ equipmentType, value, onChange }: WheelPickerProps
     }, 120);
   }, [activeIndex, editing]);
 
-  // Native scrollsnapchange listener when supported (Modern Web Guidance)
+  // Native scrollsnapchange listener when supported
   useEffect(() => {
     const container = scrollRef.current;
     if (!container || editing) return;
@@ -186,33 +181,39 @@ export function WheelPicker({ equipmentType, value, onChange }: WheelPickerProps
 
   return (
     <div className="w-full space-y-1.5">
-      <div className="flex items-center justify-between px-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+      <div className="flex items-center justify-between px-0.5">
+        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-400">
           Kilaža
         </span>
-        <span className="text-[11px] font-medium text-zinc-500">{unitLabel}</span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">
+          {unitLabel}
+        </span>
       </div>
 
-      <div className="relative h-14 w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c0c0f]">
-        {/* Centered emerald highlight pill */}
+      <div className="relative h-14 w-full overflow-hidden rounded-xl border border-white/[0.12] bg-black">
+        {/* Centered Volt active frame */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 z-10 h-10 w-16 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-emerald-500/45 bg-emerald-500/15 shadow-[0_0_16px_rgba(16,185,129,0.16)]"
+          className="pointer-events-none absolute left-1/2 top-1/2 z-10 h-10 w-16 -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[#D4FF00]/60 bg-[#D4FF00]/10"
         />
-        {/* Bottom center tick indicator */}
+        {/* Crisp Volt center needles (top & bottom) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-1/2 z-20 h-1.5 w-0.5 -translate-x-1/2 rounded-full bg-emerald-400"
+          className="pointer-events-none absolute left-1/2 top-0 z-20 h-2 w-0.5 -translate-x-1/2 bg-[#D4FF00]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 left-1/2 z-20 h-2 w-0.5 -translate-x-1/2 bg-[#D4FF00]"
         />
 
-        {/* Left & right fade masks */}
+        {/* Black edge fade masks */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-20 w-12 bg-gradient-to-r from-[#0c0c0f] via-[#0c0c0f]/80 to-transparent"
+          className="pointer-events-none absolute inset-y-0 left-0 z-20 w-12 bg-gradient-to-r from-black via-black/85 to-transparent"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-20 w-12 bg-gradient-to-l from-[#0c0c0f] via-[#0c0c0f]/80 to-transparent"
+          className="pointer-events-none absolute inset-y-0 right-0 z-20 w-12 bg-gradient-to-l from-black via-black/85 to-transparent"
         />
 
         {editing ? (
@@ -222,7 +223,7 @@ export function WheelPicker({ equipmentType, value, onChange }: WheelPickerProps
               type="number"
               inputMode="decimal"
               step="any"
-              aria-label={`Unesi opterećenje (${unitLabel})`}
+              aria-label={`Unesi kilažu (${unitLabel})`}
               value={draftText}
               onChange={(e) => setDraftText(e.target.value)}
               onBlur={commitCustomEdit}
@@ -230,7 +231,7 @@ export function WheelPicker({ equipmentType, value, onChange }: WheelPickerProps
                 if (e.key === 'Enter') commitCustomEdit();
                 if (e.key === 'Escape') setEditing(false);
               }}
-              className="h-10 w-24 rounded-xl border border-emerald-500/60 bg-zinc-900 px-2 text-center text-base font-bold tabular-nums text-white focus:outline-none"
+              className="h-10 w-24 rounded-lg border border-[#D4FF00] bg-[#0C0C0E] px-2 text-center font-mono text-base font-bold tabular-nums text-[#D4FF00] focus:outline-none"
             />
           </div>
         ) : (
@@ -239,7 +240,7 @@ export function WheelPicker({ equipmentType, value, onChange }: WheelPickerProps
             onScroll={handleScroll}
             role="listbox"
             aria-orientation="horizontal"
-            aria-label={`Odaberi opterećenje (${unitLabel})`}
+            aria-label={`Odaberi kilažu (${unitLabel})`}
             tabIndex={0}
             className="no-scrollbar relative flex h-full w-full snap-x snap-mandatory items-center overflow-x-scroll overscroll-x-contain focus:outline-none"
           >
@@ -258,21 +259,21 @@ export function WheelPicker({ equipmentType, value, onChange }: WheelPickerProps
                   data-option-index={idx}
                   aria-selected={idx === activeIndex}
                   onClick={() => handleItemClick(opt, idx)}
-                  className="relative flex h-full w-16 shrink-0 snap-center flex-col items-center justify-center gap-0.5 tabular-nums transition-colors"
+                  className="relative flex h-full w-16 shrink-0 snap-center flex-col items-center justify-center gap-1 font-mono tabular-nums transition-colors"
                 >
                   <span
                     className={`leading-none transition-all ${
                       isSelected
-                        ? 'text-lg font-extrabold text-white'
-                        : 'text-sm font-medium text-zinc-500'
+                        ? 'text-xl font-bold text-[#D4FF00]'
+                        : 'text-sm font-medium text-zinc-600'
                     }`}
                   >
                     {formatNumber(opt)}
                   </span>
                   <span
                     aria-hidden="true"
-                    className={`h-1.5 w-px rounded-full transition-colors ${
-                      isSelected ? 'bg-emerald-400/70' : 'bg-white/15'
+                    className={`w-px transition-colors ${
+                      isSelected ? 'h-2 bg-[#D4FF00]' : 'h-1.5 bg-white/20'
                     }`}
                   />
                 </button>

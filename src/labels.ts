@@ -82,7 +82,7 @@ export function formatLoadDisplay(
   if (equipmentType === 'dumbbell') {
     return { primary: `${formatted} kg`, secondary: 'po ruci' };
   }
-  return { primary: `Oznaka ${formatted}` };
+  return { primary: `${formatted} kg` };
 }
 
 export function formatPreviousSetReference(

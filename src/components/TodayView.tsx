@@ -1,9 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Flame, Play, RotateCcw, Shield, Sparkles, Wind } from 'lucide-react';
+import { ArrowRight, Play, RotateCcw, Shield, Wind } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -12,8 +11,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { BACK_ROUTINE } from '@/data/backRoutine';
-import { formatCroatianDate, MUSCLE_GROUP_LABELS } from '@/labels';
-import { getLocalDateKey, getWeeklyWorkoutCount } from '@/lib/progress';
+import { MUSCLE_GROUP_LABELS } from '@/labels';
+import { formatShortCroatianDate, getLocalDateKey } from '@/lib/progress';
 import { getRecommendedTemplateId } from '@/lib/rotation';
 import { blurActiveElement } from '@/lib/utils';
 import type {
@@ -38,6 +37,14 @@ interface TodayViewProps {
   onStartBackRoutine: () => void;
 }
 
+function splitTemplateTitle(name: string): { main: string; sub: string | null } {
+  const openIdx = name.indexOf('(');
+  if (openIdx === -1) return { main: name.trim(), sub: null };
+  const main = name.slice(0, openIdx).trim();
+  const sub = name.slice(openIdx + 1).replace(/\)\s*$/, '').trim();
+  return { main: main || name.trim(), sub: sub || null };
+}
+
 export function TodayView({
   templates,
   exercises,
@@ -57,10 +64,6 @@ export function TodayView({
     templates.find((t) => t.id === recommendedId) ?? templates[0] ?? null;
 
   const lastLog = workoutLogs[0] ?? null;
-  const weeklyCount = useMemo(
-    () => getWeeklyWorkoutCount(workoutLogs),
-    [workoutLogs]
-  );
 
   const backRoutineDoneToday = useMemo(() => {
     const todayKey = getLocalDateKey(new Date());
@@ -92,140 +95,125 @@ export function TodayView({
       day: 'numeric',
       month: 'long',
     }).format(new Date());
-    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    return formatted.toUpperCase();
   }, []);
 
+  const heroTitle = recommendedTemplate
+    ? splitTemplateTitle(recommendedTemplate.name)
+    : null;
+
   return (
-    <div className="space-y-5 pb-32">
-      {/* iOS 18 Page Header */}
-      <div className="space-y-1">
-        <h2 className="text-3xl font-extrabold tracking-tight text-white">
-          Danas
-        </h2>
-        <p className="text-sm text-zinc-400">{todayLabel}</p>
+    <div className="space-y-4 pb-28">
+      {/* Compact Editorial Date Label */}
+      <div className="pt-1">
+        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">
+          {todayLabel}
+        </p>
       </div>
 
-      {/* Unfinished draft recovery card */}
+      {/* Unfinished Draft Recovery Banner */}
       {draft && (
-        <Card className="border-emerald-500/35 bg-emerald-950/25">
-          <CardContent className="p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-                  Trening u tijeku
-                </p>
-                <p className="mt-1 truncate text-lg font-bold tracking-tight text-white">
-                  {draft.templateName}
-                </p>
-                <p className="mt-0.5 text-xs text-zinc-400">
-                  Spremljeno lokalno — nastavi gdje si stao
-                </p>
-              </div>
-              <RotateCcw className="h-5 w-5 shrink-0 text-emerald-400" />
+        <section className="rounded-xl border border-[#D4FF00]/45 bg-[#0C0C0E] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#D4FF00]">
+                Trening u tijeku
+              </p>
+              <p className="mt-1 truncate font-display text-2xl font-extrabold uppercase tracking-tight text-white">
+                {draft.templateName}
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Spremljeno lokalno — nastavi gdje si stao
+              </p>
             </div>
-            <div className="mt-4 flex gap-2">
-              <Button onClick={onResumeDraft} className="flex-1">
-                Nastavi trening
-              </Button>
-              <Button variant="outline" onClick={onDiscardDraft}>
-                Odbaci
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Single Flagship Hero Card for Next Scheduled PPL Workout */}
-      {recommendedTemplate && (
-        <div className="relative">
-          {/* Subtle ambient emerald glow */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-1 rounded-[32px] bg-emerald-500/10 blur-2xl"
-          />
-          <Card className="relative overflow-hidden rounded-[28px] border-emerald-500/25 bg-gradient-to-br from-emerald-950/70 via-[#121614] to-[#111114] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-300">
-                <Sparkles className="h-3 w-3" />
-                Sljedeći trening
-              </span>
-
-              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-zinc-300">
-                <Flame className="h-3 w-3 text-emerald-400" />
-                Zagrijavanje + Trening
-              </span>
-            </div>
-
-            <div className="mt-5 space-y-3">
-              <h3 className="text-3xl font-extrabold leading-tight tracking-tight text-white">
-                {recommendedTemplate.name}
-              </h3>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {heroMuscleGroups.map((mg) => (
-                  <span
-                    key={mg}
-                    className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-zinc-200"
-                  >
-                    {MUSCLE_GROUP_LABELS[mg]}
-                  </span>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-zinc-400">
-                <span className="font-semibold tabular-nums text-zinc-300">
-                  {recommendedTemplate.items.length} vježbi
-                </span>
-                {lastLog && (
-                  <>
-                    <span className="text-zinc-600">•</span>
-                    <span className="tabular-nums text-zinc-500">
-                      Zadnji: {formatCroatianDate(lastLog.completedAt)}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-
+            <RotateCcw className="h-4.5 w-4.5 shrink-0 text-[#D4FF00]" />
+          </div>
+          <div className="mt-3.5 flex gap-2">
             <Button
-              size="lg"
-              className="mt-6 h-14 w-full rounded-2xl bg-emerald-500 text-base font-bold text-black shadow-lg shadow-emerald-500/20"
-              onClick={() => onStartWorkout(recommendedTemplate)}
+              onClick={() => {
+                blurActiveElement();
+                onResumeDraft();
+              }}
+              className="flex-1 font-display text-base font-extrabold uppercase tracking-wider"
             >
-              <Play className="h-4 w-4 fill-current" />
-              Kreni s treningom
+              Nastavi
             </Button>
-          </Card>
-        </div>
+            <Button
+              variant="outline"
+              onClick={() => {
+                blurActiveElement();
+                onDiscardDraft();
+              }}
+            >
+              Odbaci
+            </Button>
+          </div>
+        </section>
       )}
 
-      {/* Compact Weekly Rhythm Card */}
-      <Card>
-        <CardContent className="flex items-center justify-between gap-3 p-5">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-              Tjedni ritam
-            </p>
-            <p className="mt-1 text-lg font-bold tabular-nums tracking-tight text-white">
-              Ovaj tjedan: {weeklyCount} / 4
-            </p>
+      {/* Hero Next-Workout Swiss Athletic Poster */}
+      {recommendedTemplate && heroTitle && (
+        <section className="rounded-2xl border border-white/[0.12] bg-[#0C0C0E] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#D4FF00]">
+              Sljedeći trening
+            </span>
+            {lastLog && (
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] tabular-nums text-zinc-500">
+                Zadnji {formatShortCroatianDate(lastLog.completedAt)}
+              </span>
+            )}
           </div>
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            {[0, 1, 2, 3].map((idx) => (
-              <span
-                key={idx}
-                className={`h-2.5 w-7 rounded-full transition-colors ${
-                  idx < weeklyCount
-                    ? 'bg-emerald-500 shadow-xs shadow-emerald-500/40'
-                    : 'bg-white/[0.08]'
-                }`}
-              />
-            ))}
-          </div>
-        </CardContent>
-      </Card>
 
-      {/* 2-Column Quick-Access Grid: Back Routine + Stretching */}
+          <div className="mt-4">
+            <h2
+              className={`font-display font-extrabold uppercase tracking-tight text-white ${
+                heroTitle.sub ? 'text-6xl leading-[0.94]' : 'text-5xl leading-[0.95]'
+              }`}
+            >
+              {heroTitle.main}
+            </h2>
+            {heroTitle.sub && (
+              <p className="mt-1.5 font-mono text-xs uppercase tracking-[0.14em] text-zinc-400">
+                {heroTitle.sub}
+              </p>
+            )}
+          </div>
+
+          <div className="my-4 border-t border-white/[0.12]" />
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {heroMuscleGroups.map((mg) => (
+                <span
+                  key={mg}
+                  className="rounded-md border border-white/[0.12] bg-black px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-300"
+                >
+                  {MUSCLE_GROUP_LABELS[mg]}
+                </span>
+              ))}
+            </div>
+
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] tabular-nums text-zinc-400">
+              {recommendedTemplate.items.length} vježbi • zagrijavanje + trening
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              blurActiveElement();
+              onStartWorkout(recommendedTemplate);
+            }}
+            className="volt-shimmer mt-5 inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#D4FF00] px-5 font-display text-xl font-extrabold uppercase tracking-wider text-black transition-transform duration-100 hover:bg-[#e1ff4d] active:scale-[0.97]"
+          >
+            <span>Kreni s treningom</span>
+            <ArrowRight className="h-5 w-5 stroke-[2.5]" />
+          </button>
+        </section>
+      )}
+
+      {/* Compact 2-Column Quick-Access Strip */}
       <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
@@ -233,28 +221,28 @@ export function TodayView({
             blurActiveElement();
             setBackPreviewOpen(true);
           }}
-          className={`flex flex-col justify-between gap-3 rounded-[28px] border bg-[#141417] p-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all active:scale-[0.97] ${
+          className={`flex flex-col justify-between gap-4 rounded-xl border bg-[#0C0C0E] p-4 text-left transition-transform duration-100 active:scale-[0.97] ${
             backRoutineDoneToday
-              ? 'border-emerald-500/35 bg-emerald-950/20'
-              : 'border-white/[0.09] hover:border-white/[0.15]'
+              ? 'border-[#D4FF00]/45'
+              : 'border-white/[0.12] hover:border-white/25'
           }`}
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10">
-            <Shield className="h-5 w-5 text-emerald-400" />
+          <div className="flex w-full items-center justify-between">
+            <Shield className="h-5 w-5 text-white" />
+            {backRoutineDoneToday && (
+              <span className="rounded bg-[#D4FF00] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-black">
+                ✓
+              </span>
+            )}
           </div>
 
           <div className="min-w-0 space-y-1">
-            <p className="text-sm font-bold tracking-tight text-white">
+            <p className="font-display text-xl font-extrabold uppercase leading-tight tracking-tight text-white">
               Leđa (doma)
             </p>
-            <p className="text-xs tabular-nums text-zinc-400">
-              7 vježbi • ~10 min
+            <p className="font-mono text-[11px] tabular-nums text-zinc-400">
+              7 vježbi • 10 min
             </p>
-            {backRoutineDoneToday && (
-              <span className="mt-1 inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                Odrađeno danas ✓
-              </span>
-            )}
           </div>
         </button>
 
@@ -264,18 +252,18 @@ export function TodayView({
             blurActiveElement();
             onStartStretch();
           }}
-          className="flex flex-col justify-between gap-3 rounded-[28px] border border-white/[0.09] bg-[#141417] p-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-white/[0.15] active:scale-[0.97]"
+          className="flex flex-col justify-between gap-4 rounded-xl border border-white/[0.12] bg-[#0C0C0E] p-4 text-left transition-transform duration-100 hover:border-white/25 active:scale-[0.97]"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10">
-            <Wind className="h-5 w-5 text-emerald-400" />
+          <div className="flex w-full items-center justify-between">
+            <Wind className="h-5 w-5 text-white" />
           </div>
 
           <div className="min-w-0 space-y-1">
-            <p className="text-sm font-bold tracking-tight text-white">
+            <p className="font-display text-xl font-extrabold uppercase leading-tight tracking-tight text-white">
               Istezanje
             </p>
-            <p className="text-xs tabular-nums text-zinc-400">
-              5 položaja • ~5 min
+            <p className="font-mono text-[11px] tabular-nums text-zinc-400">
+              5 položaja • 5 min
             </p>
           </div>
         </button>
@@ -286,11 +274,11 @@ export function TodayView({
         <DialogContent sheet onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Shield className="h-4.5 w-4.5 text-emerald-400" />
+              <Shield className="h-4.5 w-4.5 text-[#D4FF00]" />
               Stabilizacija leđa
             </DialogTitle>
-            <DialogDescription className="tabular-nums">
-              7 izometrijskih vježbi • ~10 min
+            <DialogDescription className="font-mono text-[11px] uppercase tracking-[0.12em] tabular-nums">
+              7 izometrijskih vježbi • 10 min
             </DialogDescription>
           </DialogHeader>
 
@@ -298,21 +286,21 @@ export function TodayView({
             {BACK_ROUTINE.map((ex, idx) => (
               <div
                 key={ex.id}
-                className="flex items-start gap-3 rounded-2xl border border-white/[0.07] bg-[#0c0c0f] px-3.5 py-2.5"
+                className="flex items-start gap-3 rounded-xl border border-white/[0.12] bg-black px-3.5 py-2.5"
               >
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-xs font-bold tabular-nums text-zinc-300">
-                  {idx + 1}
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-[#0C0C0E] font-mono text-[11px] font-bold tabular-nums text-[#D4FF00]">
+                  {String(idx + 1).padStart(2, '0')}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold leading-snug text-zinc-100">
+                  <p className="text-sm font-semibold leading-snug text-white">
                     {ex.name}
                   </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-medium tabular-nums text-zinc-400">
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[11px] tabular-nums text-zinc-400">
                       {ex.holds} × {ex.holdSeconds} s
                       {ex.hasSides ? ' / str.' : ''}
                     </span>
-                    <span className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-zinc-300">
+                    <span className="rounded border border-white/[0.12] bg-[#0C0C0E] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-300">
                       {ex.equipment}
                     </span>
                   </div>

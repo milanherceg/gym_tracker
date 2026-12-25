@@ -265,9 +265,11 @@ export function HistoryView({
     <div className="space-y-5 pb-32">
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-1">
-          <h2 className="text-3xl font-extrabold tracking-tight text-white">Povijest</h2>
-          <p className="text-sm text-zinc-400">
-            Kronološki pregled treninga i rutina
+          <h2 className="font-display text-4xl font-extrabold uppercase tracking-tight text-white">
+            Povijest
+          </h2>
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
+            Kronološki pregled treninga
           </p>
         </div>
 
@@ -287,21 +289,21 @@ export function HistoryView({
         <CardContent className="p-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
                 Tjedni ritam (pon–ned)
               </p>
-              <p className="mt-0.5 text-base font-bold tabular-nums tracking-tight text-zinc-50">
-                Ovaj tjedan: {weeklyCount} / 4 treninga
+              <p className="mt-1 font-mono text-base font-bold tabular-nums text-white">
+                {weeklyCount} / 4 treninga
               </p>
             </div>
             <div className="flex items-center gap-1.5" aria-hidden="true">
               {[0, 1, 2, 3].map((idx) => (
                 <span
                   key={idx}
-                  className={`h-2.5 w-6 rounded-full transition-colors ${
+                  className={`h-2 w-6 rounded-[1px] transition-colors ${
                     idx < weeklyCount
-                      ? 'bg-emerald-500 shadow-xs shadow-emerald-500/40'
-                      : 'bg-white/[0.08]'
+                      ? 'bg-[#D4FF00] volt-segment-glow'
+                      : 'bg-white/[0.12]'
                   }`}
                 />
               ))}
@@ -378,7 +380,7 @@ export function HistoryView({
                 >
                   <span>{cell.day}</span>
                   {logId && (
-                    <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-[#D4FF00]" />
                   )}
                 </button>
               );
@@ -478,7 +480,7 @@ export function HistoryView({
                                     type="button"
                                     aria-label={`Napredak: ${ex.name}`}
                                     onClick={() => onOpenProgress(ex)}
-                                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-zinc-950 text-emerald-400 hover:bg-white/[0.08]"
+                                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-black text-[#D4FF00] hover:border-[#D4FF00]/40"
                                   >
                                     <TrendingUp className="h-3.5 w-3.5" />
                                   </button>
@@ -494,10 +496,10 @@ export function HistoryView({
                                   return (
                                     <span
                                       key={idx}
-                                      className={`rounded-xl border px-2.5 py-1 tabular-nums ${
+                                      className={`rounded-md border px-2 py-1 font-mono text-[11px] tabular-nums ${
                                         s.completed
-                                          ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-200'
-                                          : 'border-white/[0.06] bg-zinc-950 text-zinc-500 line-through'
+                                          ? 'border-[#D4FF00]/30 bg-[#D4FF00]/10 text-[#D4FF00]'
+                                          : 'border-white/[0.08] bg-black text-zinc-500 line-through'
                                       }`}
                                     >
                                       {s.equipmentType === 'bodyweight'
@@ -559,7 +561,7 @@ export function HistoryView({
         <DialogContent sheet onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Settings className="h-4.5 w-4.5 text-emerald-400" />
+              <Settings className="h-4.5 w-4.5 text-[#D4FF00]" />
               Postavke
             </DialogTitle>
             <DialogDescription>
@@ -569,10 +571,10 @@ export function HistoryView({
 
           <div className="mt-5 space-y-4">
             {/* Apple Watch Shortcut Settings */}
-            <div className="space-y-2.5 rounded-2xl border border-white/[0.08] bg-zinc-950/75 p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-                <Watch className="h-4 w-4 text-emerald-400" />
-                Apple Watch prečac (Odmor)
+            <div className="space-y-2.5 rounded-xl border border-white/[0.12] bg-black p-4">
+              <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-white">
+                <Watch className="h-4 w-4 text-[#D4FF00]" />
+                Apple Watch prečac
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="watch-shortcut-name">Naziv prečaca (Shortcuts)</Label>
@@ -596,11 +598,11 @@ export function HistoryView({
             </div>
 
             {/* PIN Settings */}
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-zinc-950/75 p-4">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.12] bg-black p-4">
               <div className="flex items-center gap-2.5">
-                <Lock className="h-4 w-4 text-emerald-400" />
+                <Lock className="h-4 w-4 text-[#D4FF00]" />
                 <div>
-                  <p className="text-sm font-semibold text-zinc-100">
+                  <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-white">
                     PIN zaključavanje
                   </p>
                   <p className="text-xs text-zinc-400">
@@ -622,8 +624,10 @@ export function HistoryView({
             </div>
 
             {/* JSON Backup */}
-            <div className="space-y-2.5 rounded-2xl border border-white/[0.08] bg-zinc-950/75 p-4">
-              <p className="text-sm font-semibold text-zinc-100">Sigurnosna kopija</p>
+            <div className="space-y-2.5 rounded-xl border border-white/[0.12] bg-black p-4">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-white">
+                Sigurnosna kopija
+              </p>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" size="sm" onClick={handleExportJson}>
                   <Download className="h-4 w-4" />
@@ -647,7 +651,7 @@ export function HistoryView({
                 onChange={handleImportFile}
               />
               {statusMessage && (
-                <p className="rounded-xl bg-zinc-900 px-3 py-2 text-xs text-emerald-300">
+                <p className="rounded-lg border border-[#D4FF00]/30 bg-[#0C0C0E] px-3 py-2 font-mono text-[11px] text-[#D4FF00]">
                   {statusMessage}
                 </p>
               )}

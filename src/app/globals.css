@@ -1,15 +1,22 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-display: var(--font-display), 'Barlow Condensed', system-ui, sans-serif;
+  --font-sans: var(--font-sans), 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: var(--font-mono), 'JetBrains Mono', ui-monospace, monospace;
+  --color-volt: #D4FF00;
+}
+
 :root {
   --background: #000000;
   --foreground: #ffffff;
-  --card: #141417;
+  --card: #0c0c0e;
   --card-foreground: #ffffff;
-  --muted: #1c1c21;
-  --muted-foreground: #a1a1aa;
-  --border: rgba(255, 255, 255, 0.09);
-  --primary: #10b981;
-  --primary-foreground: #052e16;
+  --muted: #111114;
+  --muted-foreground: #8e8e93;
+  --border: rgba(255, 255, 255, 0.12);
+  --primary: #d4ff00;
+  --primary-foreground: #000000;
   --destructive: #ef4444;
   --destructive-foreground: #fafafa;
   color-scheme: dark;
@@ -29,6 +36,83 @@ body {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Swiss Athletic kinetic effects */
+.volt-segment-glow {
+  box-shadow: 0 0 12px rgba(212, 255, 0, 0.35);
+}
+
+@keyframes volt-shimmer-sweep {
+  0% {
+    transform: translateX(-160%) skewX(-22deg);
+  }
+  35% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+.volt-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.volt-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: -10% auto -10% 0;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.45) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  transform: translateX(-160%) skewX(-22deg);
+  animation: volt-shimmer-sweep 4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes volt-confirm-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(212, 255, 0, 0.65), 0 0 0 0 rgba(212, 255, 0, 0.25);
+  }
+  55% {
+    box-shadow: 0 0 0 8px rgba(212, 255, 0, 0), 0 0 28px rgba(212, 255, 0, 0.28);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(212, 255, 0, 0), 0 0 0 0 rgba(212, 255, 0, 0);
+  }
+}
+
+.volt-confirm-pulse {
+  animation: volt-confirm-pulse 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes stage-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stage-enter {
+  animation: stage-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .volt-shimmer::after,
+  .volt-confirm-pulse,
+  .stage-enter {
+    animation: none !important;
+  }
 }
 
 /* Modern Web Guidance: prevent underlying page scroll under modal dialogs without mutating root overflow */

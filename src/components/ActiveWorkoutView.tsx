@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -12,6 +12,7 @@ import {
   Play,
   Plus,
   ShieldCheck,
+  Square,
   Trash2,
   Watch,
 } from 'lucide-react';
@@ -28,8 +29,6 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   EQUIPMENT_LABELS,
   formatDuration,
-  formatLoadDisplay,
-  formatPreviousSetReference,
   TRACKING_UNIT_LABELS,
 } from '@/labels';
 import { blurActiveElement } from '@/lib/utils';
@@ -48,6 +47,19 @@ interface ActiveWorkoutViewProps {
   onUpdateDraft: (next: ActiveWorkoutDraft) => void;
   onFinishWorkout: (note: string) => Promise<void>;
   onCancelWorkout: () => void;
+}
+
+function formatCompactNum(val: number | null): string {
+  const num = val ?? 0;
+  return Number.isInteger(num) ? String(num) : String(Number(num.toFixed(1)));
+}
+
+function formatCompactSetSummary(set: WorkoutSetLog): string {
+  const secSuffix = set.trackingMode === 'seconds' ? 's' : '';
+  if (set.equipmentType === 'bodyweight') {
+    return `${set.value}${secSuffix}`;
+  }
+  return `${formatCompactNum(set.loadValue)}×${set.value}${secSuffix}`;
 }
 
 export function ActiveWorkoutView({
@@ -91,6 +103,7 @@ export function ActiveWorkoutView({
   // Automatic rest timer (Date.now() timestamp based for iOS backgrounding)
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
   const [restRemaining, setRestRemaining] = useState<number | null>(null);
+  const [restTotalSeconds, setRestTotalSeconds] = useState<number>(60);
 
   useEffect(() => {
     if (restEndsAt === null) {
@@ -147,21 +160,59 @@ export function ActiveWorkoutView({
     };
   }, [stopwatchSetIdx, stopwatchStartedAt]);
 
-  // Completed sets that the user explicitly tapped to re-expand for editing
-  const [expandedCompletedKeys, setExpandedCompletedKeys] = useState<Set<string>>(
-    () => new Set()
-  );
+  const currentItem = draft.exercises[draft.currentIndex];
+  const currentExercise = currentItem
+    ? exerciseMap.get(currentItem.exerciseId)
+    : undefined;
+
+  // Single active set focus index
+  const [activeSetIdx, setActiveSetIdx] = useState<number>(() => {
+    const firstOpen = currentItem?.sets.findIndex((s) => !s.completed) ?? -1;
+    return firstOpen >= 0 ? firstOpen : 0;
+  });
+
+  // Inline tap-to-edit for reps/seconds (only opened on explicit tap)
+  const [editingReps, setEditingReps] = useState(false);
+  const [repsDraftText, setRepsDraftText] = useState('');
+  const repsInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Confirm Volt pulse + auto-advance timers
+  const [confirmPulse, setConfirmPulse] = useState(false);
+  const pulseTimerRef = useRef<number | null>(null);
+  const advanceTimerRef = useRef<number | null>(null);
+
+  const clearPendingTimers = () => {
+    if (pulseTimerRef.current) {
+      window.clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = null;
+    }
+    if (advanceTimerRef.current) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearPendingTimers();
+  }, []);
+
+  // Reset active set focus when changing or swapping exercise
+  useEffect(() => {
+    if (advanceTimerRef.current) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    setEditingReps(false);
+    const firstOpen = currentItem?.sets.findIndex((s) => !s.completed) ?? -1;
+    setActiveSetIdx(firstOpen >= 0 ? firstOpen : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.currentIndex, currentItem?.exerciseId]);
 
   // Dialogs
   const [swapOpen, setSwapOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
-
-  const currentItem = draft.exercises[draft.currentIndex];
-  const currentExercise = currentItem
-    ? exerciseMap.get(currentItem.exerciseId)
-    : undefined;
 
   const substitutes = useMemo(() => {
     if (!currentExercise) return [];
@@ -191,7 +242,9 @@ export function ActiveWorkoutView({
   if (!currentItem || !currentExercise) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center bg-black p-6 text-center">
-        <p className="text-sm text-zinc-400">Vježba nije pronađena.</p>
+        <p className="font-mono text-xs uppercase tracking-[0.16em] text-zinc-400">
+          Vježba nije pronađena.
+        </p>
         <Button className="mt-4" onClick={onCancelWorkout}>
           Povratak na Danas
         </Button>
@@ -202,11 +255,17 @@ export function ActiveWorkoutView({
   const totalExercises = draft.exercises.length;
   const isFirstExercise = draft.currentIndex === 0;
   const isLastExercise = draft.currentIndex >= totalExercises - 1;
-  const progressPct = Math.round(((draft.currentIndex + 1) / totalExercises) * 100);
-  const unitLabel = TRACKING_UNIT_LABELS[currentExercise.trackingMode];
-  const firstUncompletedIdx = currentItem.sets.findIndex((s) => !s.completed);
-  const completedCount = currentItem.sets.filter((s) => s.completed).length;
+  const safeSetIdx = Math.min(activeSetIdx, Math.max(0, currentItem.sets.length - 1));
+  const activeSet = currentItem.sets[safeSetIdx];
+  const prevSet = previousSetsByNumber.get(activeSet.setNumber);
+  const isTimerRunning = stopwatchSetIdx === safeSetIdx;
   const canDeleteSet = currentItem.sets.length > 1;
+  const allCurrentSetsCompleted = currentItem.sets.every((s) => s.completed);
+  const unitLabel = TRACKING_UNIT_LABELS[currentExercise.trackingMode];
+  const restProgressPct =
+    restRemaining !== null && restTotalSeconds > 0
+      ? Math.max(0, Math.min(100, (restRemaining / restTotalSeconds) * 100))
+      : 0;
 
   function updateSet(setIdx: number, patch: Partial<WorkoutSetLog>) {
     const nextExercises = draft.exercises.map((exState, idx) => {
@@ -220,43 +279,74 @@ export function ActiveWorkoutView({
   }
 
   function startRestTimer(seconds: number) {
-    setRestEndsAt(Date.now() + Math.max(1, seconds) * 1000);
+    const safeSec = Math.max(1, seconds);
+    setRestTotalSeconds(safeSec);
+    setRestEndsAt(Date.now() + safeSec * 1000);
   }
 
-  function toggleSetCompleted(setIdx: number) {
+  function selectSetPill(idx: number) {
     blurActiveElement();
-    const set = currentItem.sets[setIdx];
-    const nextCompleted = !set.completed;
-    const setKey = `${currentItem.exerciseId}-${set.setNumber}`;
-    if (nextCompleted) {
-      setExpandedCompletedKeys((prev) => {
-        if (!prev.has(setKey)) return prev;
-        const next = new Set(prev);
-        next.delete(setKey);
-        return next;
-      });
+    if (advanceTimerRef.current) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
     }
-    updateSet(setIdx, { completed: nextCompleted });
-    if (nextCompleted) {
-      startRestTimer(currentItem.restSeconds);
-    }
+    setEditingReps(false);
+    setActiveSetIdx(idx);
   }
 
-  function toggleCompletedExpanded(setKey: string) {
+  function handleConfirmActiveSet() {
     blurActiveElement();
-    setExpandedCompletedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(setKey)) {
-        next.delete(setKey);
-      } else {
-        next.add(setKey);
+    if (advanceTimerRef.current) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+
+    const nextCompleted = !activeSet.completed;
+    updateSet(safeSetIdx, { completed: nextCompleted });
+
+    if (nextCompleted) {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(35);
       }
-      return next;
-    });
+
+      setConfirmPulse(false);
+      window.requestAnimationFrame(() => {
+        setConfirmPulse(true);
+      });
+      if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = window.setTimeout(() => {
+        setConfirmPulse(false);
+      }, 420);
+
+      startRestTimer(currentItem.restSeconds);
+
+      // Find next uncompleted set (after current first, then wrap around)
+      const afterIdx = currentItem.sets.findIndex(
+        (s, idx) => idx > safeSetIdx && !s.completed
+      );
+      const wrapIdx =
+        afterIdx >= 0
+          ? afterIdx
+          : currentItem.sets.findIndex((s, idx) => idx !== safeSetIdx && !s.completed);
+
+      if (wrapIdx >= 0) {
+        advanceTimerRef.current = window.setTimeout(() => {
+          setEditingReps(false);
+          setActiveSetIdx(wrapIdx);
+          advanceTimerRef.current = null;
+        }, 220);
+      }
+    }
   }
 
   function addExtraSet() {
     blurActiveElement();
+    if (advanceTimerRef.current) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    setEditingReps(false);
+
     const lastSet = currentItem.sets[currentItem.sets.length - 1];
     const nextNumber = currentItem.sets.length + 1;
     const newSet: WorkoutSetLog = {
@@ -281,11 +371,17 @@ export function ActiveWorkoutView({
         : exState
     );
     onUpdateDraft({ ...draft, exercises: nextExercises });
+    setActiveSetIdx(currentItem.sets.length);
   }
 
   function deleteSet(setIdx: number) {
     if (currentItem.sets.length <= 1) return;
     blurActiveElement();
+    if (advanceTimerRef.current) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    setEditingReps(false);
 
     const nextExercises = draft.exercises.map((exState, idx) => {
       if (idx !== draft.currentIndex) return exState;
@@ -302,16 +398,8 @@ export function ActiveWorkoutView({
       setStopwatchSetIdx(stopwatchSetIdx - 1);
     }
 
-    const prefix = `${currentItem.exerciseId}-`;
-    setExpandedCompletedKeys((prev) => {
-      const next = new Set<string>();
-      for (const key of prev) {
-        if (!key.startsWith(prefix)) next.add(key);
-      }
-      return next;
-    });
-
     onUpdateDraft({ ...draft, exercises: nextExercises });
+    setActiveSetIdx(Math.min(setIdx, currentItem.sets.length - 2));
   }
 
   function openSwapDialog() {
@@ -326,6 +414,7 @@ export function ActiveWorkoutView({
 
   function swapCurrentExercise(newEx: Exercise) {
     blurActiveElement();
+    clearPendingTimers();
     const nextExercises = draft.exercises.map((exState, idx) => {
       if (idx !== draft.currentIndex) return exState;
       return {
@@ -346,6 +435,9 @@ export function ActiveWorkoutView({
     });
     setStopwatchSetIdx(null);
     setStopwatchStartedAt(null);
+    setStopwatchSec(0);
+    setEditingReps(false);
+    setActiveSetIdx(0);
     onUpdateDraft({ ...draft, exercises: nextExercises });
     setSwapOpen(false);
   }
@@ -366,12 +458,31 @@ export function ActiveWorkoutView({
 
   function goToExercise(targetIndex: number) {
     blurActiveElement();
+    clearPendingTimers();
     const clamped = Math.max(0, Math.min(totalExercises - 1, targetIndex));
     setStopwatchSetIdx(null);
     setStopwatchStartedAt(null);
     setStopwatchSec(0);
+    setEditingReps(false);
     onUpdateDraft({ ...draft, currentIndex: clamped });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function startEditingReps() {
+    setRepsDraftText(String(activeSet.value));
+    setEditingReps(true);
+    window.requestAnimationFrame(() => {
+      repsInputRef.current?.focus();
+      repsInputRef.current?.select();
+    });
+  }
+
+  function commitRepsEdit() {
+    const parsed = parseInt(repsDraftText, 10);
+    if (!Number.isNaN(parsed) && parsed >= 0) {
+      updateSet(safeSetIdx, { value: parsed });
+    }
+    setEditingReps(false);
   }
 
   async function submitFinish() {
@@ -384,453 +495,428 @@ export function ActiveWorkoutView({
     }
   }
 
+  const prevRefText = prevSet
+    ? prevSet.equipmentType === 'bodyweight'
+      ? `PROŠLI: ${prevSet.value} ${unitLabel}`
+      : `PROŠLI: ${formatCompactNum(prevSet.loadValue)} kg × ${prevSet.value}`
+    : null;
+
   return (
-    <div className="min-h-dvh bg-black pb-44">
-      {/* Minimal Fixed Safe-Area Header with Prominent Live Timer */}
+    <div className="min-h-dvh bg-black pb-40">
+      {/* Minimal Fixed Safe-Area Header (NO finish button here) */}
       <header
-        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-white/[0.08] bg-black/85 px-5 pb-3.5 backdrop-blur-2xl"
+        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-white/[0.12] bg-black/95 px-4 pb-3 backdrop-blur-xl"
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)' }}
       >
-        {/* Slim progress bar */}
-        <div className="mb-3 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
-          <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-            style={{ width: `${progressPct}%` }}
-          />
+        {/* Segmented Exercise Progress Bar */}
+        <div className="mb-2.5 flex gap-1" aria-hidden="true">
+          {draft.exercises.map((exState, idx) => {
+            const done =
+              exState.sets.length > 0 && exState.sets.every((s) => s.completed);
+            const isCurrent = idx === draft.currentIndex;
+            const isFilled = done || idx < draft.currentIndex;
+            return (
+              <span
+                key={`${exState.exerciseId}-${idx}`}
+                className={`h-1 flex-1 rounded-[1px] transition-colors ${
+                  isFilled
+                    ? 'bg-[#D4FF00] volt-segment-glow'
+                    : isCurrent
+                      ? 'bg-white'
+                      : 'bg-white/[0.12]'
+                }`}
+              />
+            );
+          })}
         </div>
 
-        {/* Top row: progress meta + large timer pill */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-semibold tabular-nums text-zinc-300">
-              Vježba {draft.currentIndex + 1} / {totalExercises}
-            </span>
-            <span className="text-zinc-600">•</span>
-            <span className="font-medium tabular-nums text-zinc-400">
-              {completedCount}/{currentItem.sets.length} kilaža
-            </span>
-          </div>
+        {/* Top Meta Row: Index + Bold Stopwatch + Optional Swap */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-xs font-bold tabular-nums tracking-[0.14em] text-zinc-400">
+            <span className="text-white">
+              {String(draft.currentIndex + 1).padStart(2, '0')}
+            </span>{' '}
+            / {String(totalExercises).padStart(2, '0')}
+          </span>
 
           <div
             aria-label="Trajanje treninga"
-            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5"
+            className="inline-flex items-center gap-2"
           >
-            <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
-            </span>
-            <span className="text-2xl font-bold leading-none tracking-tight tabular-nums text-white">
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full bg-[#D4FF00] animate-pulse"
+            />
+            <span className="font-mono text-2xl sm:text-3xl font-bold leading-none tabular-nums tracking-tight text-white">
               {formatDuration(elapsedSeconds)}
             </span>
           </div>
-        </div>
 
-        {/* Second row: exercise title + swap action */}
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-extrabold tracking-tight text-white">
-              {currentExercise.name}
-            </h1>
-            <p className="text-xs text-zinc-400">
-              {EQUIPMENT_LABELS[currentExercise.equipmentType]}
-            </p>
+          <div className="flex min-w-[48px] justify-end">
+            {substitutes.length > 0 && (
+              <button
+                type="button"
+                onClick={openSwapDialog}
+                aria-label="Zamijeni vježbu"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-zinc-300 transition-transform duration-100 hover:border-white/25 hover:text-white active:scale-[0.97]"
+              >
+                <ArrowLeftRight className="h-3 w-3 text-[#D4FF00]" />
+                <span>Zamijeni</span>
+              </button>
+            )}
           </div>
-
-          {substitutes.length > 0 && (
-            <button
-              type="button"
-              onClick={openSwapDialog}
-              aria-label="Zamijeni vježbu"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/[0.1] bg-[#18181c] text-zinc-300 transition-all hover:text-emerald-300 active:scale-[0.97]"
-            >
-              <ArrowLeftRight className="h-4 w-4" />
-            </button>
-          )}
         </div>
+
+        {/* Condensed Bold Exercise Title */}
+        <h1 className="mt-2 truncate font-display text-3xl font-extrabold uppercase leading-[1.02] tracking-tight text-white">
+          {currentExercise.name}
+        </h1>
       </header>
 
-      {/* Main Content */}
+      {/* Main Content: Single Row Set Strip + Single Active Set Focus Stage */}
       <main
-        className="space-y-4 px-5"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 144px)' }}
+        className="space-y-3.5 px-4"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 128px)' }}
       >
-        {/* Subtle breathing & setup cue */}
-        <div className="rounded-3xl border border-emerald-500/20 bg-emerald-950/25 px-4 py-3.5 shadow-[inset_0_1px_0_rgba(16,185,129,0.08)]">
+        {/* Compact Horizontal Set Pill Strip */}
+        <div
+          className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5"
+          role="tablist"
+          aria-label="Serije vježbe"
+        >
+          {currentItem.sets.map((set, idx) => {
+            const isSelected = idx === safeSetIdx;
+            const summary = formatCompactSetSummary(set);
+
+            let pillClass = 'border-white/15 bg-[#0C0C0E] text-zinc-500';
+            if (isSelected && set.completed) {
+              pillClass = 'border-[#D4FF00] bg-[#D4FF00] text-black font-bold';
+            } else if (isSelected) {
+              pillClass = 'border-white bg-white text-black font-bold';
+            } else if (set.completed) {
+              pillClass =
+                'border-[#D4FF00]/40 bg-[#D4FF00]/15 text-[#D4FF00] font-semibold';
+            }
+
+            return (
+              <button
+                key={`${currentItem.exerciseId}-pill-${set.setNumber}`}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => selectSetPill(idx)}
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 font-mono text-xs tabular-nums transition-transform duration-100 active:scale-[0.97] ${pillClass}`}
+              >
+                <span>S{set.setNumber}</span>
+                {set.completed && (
+                  <>
+                    <span className="opacity-60">•</span>
+                    <span>{summary}</span>
+                    <Check className="h-3 w-3 stroke-[3]" />
+                  </>
+                )}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={addExtraSet}
+            aria-label="Dodaj seriju"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-lg border border-dashed border-white/20 bg-black px-3 font-mono text-xs font-bold text-zinc-300 transition-transform duration-100 hover:border-white/40 hover:text-white active:scale-[0.97]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Single Active Set Focus Stage */}
+        <section
+          className={`rounded-2xl border bg-[#0C0C0E] p-4 transition-colors ${
+            confirmPulse
+              ? 'volt-confirm-pulse border-[#D4FF00]/60'
+              : activeSet.completed
+                ? 'border-[#D4FF00]/35'
+                : 'border-white/[0.12]'
+          }`}
+        >
+          <div
+            key={`${currentItem.exerciseId}-${safeSetIdx}`}
+            className="stage-enter space-y-5"
+          >
+            {/* Stage Top Row: Serija X / Y + Delete */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                <span className="font-mono text-xs font-bold uppercase tracking-[0.16em] tabular-nums text-[#D4FF00]">
+                  Serija {activeSet.setNumber} / {currentItem.sets.length}
+                </span>
+                {prevRefText && (
+                  <span className="truncate font-mono text-[10px] uppercase tracking-[0.1em] tabular-nums text-zinc-500">
+                    {prevRefText}
+                  </span>
+                )}
+              </div>
+
+              {canDeleteSet && (
+                <button
+                  type="button"
+                  onClick={() => deleteSet(safeSetIdx)}
+                  aria-label="Obriši seriju"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-red-500/10 hover:text-red-400 active:scale-[0.95] active:text-red-400"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Compact 56px Horizontal Kilaža Wheel */}
+            {currentExercise.equipmentType !== 'bodyweight' && (
+              <WheelPicker
+                key={`${currentItem.exerciseId}-${activeSet.setNumber}`}
+                equipmentType={currentExercise.equipmentType}
+                value={activeSet.loadValue}
+                onChange={(nextLoad) => updateSet(safeSetIdx, { loadValue: nextLoad })}
+              />
+            )}
+
+            {/* Clean Inline Reps / Seconds Selector */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-0.5">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-400">
+                  {currentExercise.trackingMode === 'seconds'
+                    ? 'Sekunde'
+                    : 'Ponavljanja'}
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">
+                  {EQUIPMENT_LABELS[currentExercise.equipmentType]}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    blurActiveElement();
+                    updateSet(safeSetIdx, { value: Math.max(0, activeSet.value - 1) });
+                  }}
+                  aria-label="Smanji"
+                  className="flex h-13 w-13 shrink-0 items-center justify-center rounded-xl border border-white/[0.15] bg-[#111114] text-white transition-transform duration-100 hover:border-white/30 active:scale-[0.95]"
+                >
+                  <Minus className="h-5 w-5" />
+                </button>
+
+                {editingReps ? (
+                  <input
+                    ref={repsInputRef}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    aria-label={`Unesi ${unitLabel}`}
+                    value={repsDraftText}
+                    onChange={(e) => setRepsDraftText(e.target.value)}
+                    onBlur={commitRepsEdit}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') commitRepsEdit();
+                      if (e.key === 'Escape') setEditingReps(false);
+                    }}
+                    className="h-13 w-28 rounded-xl border border-[#D4FF00] bg-black text-center font-mono text-base font-bold tabular-nums text-[#D4FF00] focus:outline-none"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={startEditingReps}
+                    aria-label={`Uredi broj (${unitLabel})`}
+                    className="flex h-13 flex-1 items-center justify-center rounded-xl bg-black/50 font-mono text-4xl font-bold leading-none tabular-nums text-white transition-colors hover:bg-black active:scale-[0.98]"
+                  >
+                    {activeSet.value}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    blurActiveElement();
+                    updateSet(safeSetIdx, { value: activeSet.value + 1 });
+                  }}
+                  aria-label="Povećaj"
+                  className="flex h-13 w-13 shrink-0 items-center justify-center rounded-xl border border-white/[0.15] bg-[#111114] text-white transition-transform duration-100 hover:border-white/30 active:scale-[0.95]"
+                >
+                  <Plus className="h-5 w-5" />
+                </button>
+              </div>
+
+              {currentExercise.trackingMode === 'seconds' && (
+                <button
+                  type="button"
+                  onClick={() => toggleStopwatch(safeSetIdx)}
+                  className={`mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border font-mono text-xs font-bold uppercase tracking-[0.12em] transition-transform duration-100 active:scale-[0.97] ${
+                    isTimerRunning
+                      ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                      : 'border-white/[0.12] bg-black text-zinc-200 hover:border-white/25'
+                  }`}
+                >
+                  {isTimerRunning ? (
+                    <>
+                      <Pause className="h-3.5 w-3.5" />
+                      <span className="tabular-nums">Zaustavi ({stopwatchSec}s)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-3.5 w-3.5" />
+                      <span>Pokreni štopericu</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
+            {/* Primary Set Confirmation Button */}
+            <button
+              type="button"
+              onClick={handleConfirmActiveSet}
+              className={`inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl font-display text-xl font-extrabold uppercase tracking-wider transition-transform duration-100 active:scale-[0.97] ${
+                activeSet.completed
+                  ? 'border border-[#D4FF00] bg-[#D4FF00]/12 text-[#D4FF00]'
+                  : 'bg-white text-black hover:bg-zinc-200'
+              }`}
+            >
+              <Check className="h-5 w-5 stroke-[2.75]" />
+              <span>
+                {activeSet.completed ? 'Serija potvrđena ✓' : 'Potvrdi seriju'}
+              </span>
+            </button>
+          </div>
+        </section>
+
+        {/* Compact Safety / Breathing Cue Strip */}
+        <div className="rounded-xl border border-white/[0.1] bg-[#0C0C0E] px-3.5 py-2.5">
           <div className="flex items-start gap-2.5">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D4FF00]" />
             <div className="min-w-0 space-y-0.5">
-              <p className="text-xs font-semibold text-emerald-200">
+              <p className="text-xs font-medium leading-snug text-zinc-200">
                 {currentExercise.breathingCue}
               </p>
               {currentExercise.setupNote && (
-                <p className="text-[11px] leading-relaxed text-emerald-200/70">
+                <p className="text-[11px] leading-snug text-zinc-500">
                   {currentExercise.setupNote}
                 </p>
               )}
             </div>
           </div>
         </div>
-
-        {/* Sets List ("Kilaža") */}
-        <div className="space-y-3">
-          {currentItem.sets.map((set, idx) => {
-            const prevSet = previousSetsByNumber.get(set.setNumber);
-            const isTimerRunning = stopwatchSetIdx === idx;
-            const setKey = `${currentItem.exerciseId}-${set.setNumber}`;
-            const isCollapsedCompleted =
-              set.completed && !expandedCompletedKeys.has(setKey);
-            const isActiveSet = !set.completed && idx === firstUncompletedIdx;
-
-            const load = formatLoadDisplay(
-              currentExercise.equipmentType,
-              set.loadValue
-            );
-            const summaryValue =
-              currentExercise.equipmentType === 'bodyweight'
-                ? `${set.value} ${unitLabel}`
-                : currentExercise.trackingMode === 'seconds'
-                  ? `${load.primary} × ${set.value} ${unitLabel}`
-                  : `${load.primary} × ${set.value}`;
-
-            // Collapsed Completed Row
-            if (isCollapsedCompleted) {
-              return (
-                <div
-                  key={`${currentItem.exerciseId}-${set.setNumber}`}
-                  className="flex h-12 items-center justify-between gap-2 rounded-2xl border border-white/[0.06] bg-zinc-900/60 px-3"
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleCompletedExpanded(setKey)}
-                    aria-label={`Uredi završenu kilažu ${set.setNumber}`}
-                    className="flex h-full min-w-0 flex-1 items-center gap-2.5 px-1 text-left transition-opacity active:opacity-75"
-                  >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
-                      <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                    </span>
-                    <span className="truncate text-xs font-semibold tabular-nums text-zinc-300">
-                      Kilaža {set.setNumber}
-                      <span className="mx-1.5 text-zinc-600">•</span>
-                      <span className="text-white">{summaryValue}</span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={!canDeleteSet}
-                    onClick={() => deleteSet(idx)}
-                    aria-label={`Obriši kilažu ${set.setNumber}`}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-500 transition-all hover:bg-red-500/10 hover:text-red-400 active:scale-95 active:bg-red-500/20 active:text-red-400 disabled:pointer-events-none disabled:opacity-25"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              );
-            }
-
-            // Expanded Active Set OR Re-expanded Completed Set
-            if (isActiveSet || set.completed) {
-              return (
-                <div
-                  key={`${currentItem.exerciseId}-${set.setNumber}`}
-                  className={`rounded-3xl border p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all ${
-                    set.completed
-                      ? 'border-emerald-500/35 bg-emerald-950/20'
-                      : 'border-emerald-500/30 bg-[#16161a]'
-                  }`}
-                >
-                  {/* Card Header */}
-                  <div className="mb-3.5 flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="inline-flex h-7 shrink-0 items-center rounded-full bg-emerald-500/15 px-3 text-xs font-bold tabular-nums text-emerald-300 ring-1 ring-emerald-500/30">
-                        Kilaža {set.setNumber}
-                      </span>
-                      {prevSet && (
-                        <span className="truncate text-[11px] tabular-nums text-zinc-400">
-                          {formatPreviousSetReference(
-                            prevSet.equipmentType,
-                            prevSet.trackingMode,
-                            prevSet.loadValue,
-                            prevSet.value
-                          )}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1">
-                      {set.completed && (
-                        <button
-                          type="button"
-                          onClick={() => toggleCompletedExpanded(setKey)}
-                          className="rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-zinc-400 transition-all hover:bg-white/[0.06] hover:text-white active:scale-[0.97]"
-                        >
-                          Sažmi
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={!canDeleteSet}
-                        onClick={() => deleteSet(idx)}
-                        aria-label={`Obriši kilažu ${set.setNumber}`}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-500 transition-all hover:bg-red-500/10 hover:text-red-400 active:scale-95 active:bg-red-500/20 active:text-red-400 disabled:pointer-events-none disabled:opacity-25"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Stacked Controls: Compact 56px Horizontal Load Wheel + Inline Rep Counter */}
-                  <div className="space-y-3.5">
-                    {currentExercise.equipmentType !== 'bodyweight' && (
-                      <WheelPicker
-                        key={`${currentItem.exerciseId}-${set.setNumber}`}
-                        equipmentType={currentExercise.equipmentType}
-                        value={set.loadValue}
-                        onChange={(nextLoad) => updateSet(idx, { loadValue: nextLoad })}
-                      />
-                    )}
-
-                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-[#0c0c0f] px-3 py-2">
-                      <div className="flex flex-col">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                          {currentExercise.trackingMode === 'seconds'
-                            ? 'Vrijeme'
-                            : 'Ponavljanja'}
-                        </span>
-                        <span className="text-[11px] text-zinc-500">
-                          {currentExercise.trackingMode === 'seconds'
-                            ? 'sekundi'
-                            : 'pon.'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            blurActiveElement();
-                            updateSet(idx, { value: Math.max(0, set.value - 1) });
-                          }}
-                          aria-label="Smanji"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#18181c] text-zinc-100 transition-all active:scale-[0.95]"
-                        >
-                          <Minus className="h-4 w-4" />
-                        </button>
-
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          aria-label={`Količina (${unitLabel})`}
-                          value={set.value}
-                          onChange={(e) =>
-                            updateSet(idx, {
-                              value: Math.max(0, parseInt(e.target.value, 10) || 0),
-                            })
-                          }
-                          className="h-10 w-16 rounded-xl border border-white/[0.1] bg-[#141417] text-center text-base font-bold tabular-nums text-white focus:border-emerald-500/60 focus:outline-none"
-                        />
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            blurActiveElement();
-                            updateSet(idx, { value: set.value + 1 });
-                          }}
-                          aria-label="Povećaj"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#18181c] text-zinc-100 transition-all active:scale-[0.95]"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {currentExercise.trackingMode === 'seconds' && (
-                      <button
-                        type="button"
-                        onClick={() => toggleStopwatch(idx)}
-                        className={`inline-flex h-10 w-full items-center justify-center gap-2 rounded-2xl border px-3.5 text-xs font-semibold transition-all active:scale-[0.98] ${
-                          isTimerRunning
-                            ? 'border-amber-500/50 bg-amber-500/20 text-amber-300'
-                            : 'border-white/[0.08] bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]'
-                        }`}
-                      >
-                        {isTimerRunning ? (
-                          <>
-                            <Pause className="h-3.5 w-3.5" />
-                            <span className="tabular-nums">Zaustavi ({stopwatchSec}s)</span>
-                          </>
-                        ) : (
-                          <>
-                            <Play className="h-3.5 w-3.5" />
-                            <span>Pokreni štopericu</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Primary Set Confirm Button */}
-                  <Button
-                    type="button"
-                    variant={set.completed ? 'secondary' : 'default'}
-                    onClick={() => toggleSetCompleted(idx)}
-                    className="mt-4 h-12 w-full rounded-2xl text-base font-bold"
-                  >
-                    <Check className="h-5 w-5 stroke-[2.5]" />
-                    {set.completed ? 'Odznači' : 'Potvrdi'}
-                  </Button>
-                </div>
-              );
-            }
-
-            // Upcoming Compact Row
-            return (
-              <div
-                key={`${currentItem.exerciseId}-${set.setNumber}`}
-                className="flex h-12 items-center justify-between gap-2 rounded-2xl border border-white/[0.06] bg-zinc-900/45 px-3"
-              >
-                <div className="flex min-w-0 items-center gap-2.5 text-xs tabular-nums">
-                  <span className="font-semibold text-zinc-400">
-                    Kilaža {set.setNumber}
-                  </span>
-                  <span className="text-zinc-600">•</span>
-                  <span className="truncate font-semibold text-zinc-200">
-                    {summaryValue}
-                  </span>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => toggleSetCompleted(idx)}
-                    aria-label={`Označi kilažu ${set.setNumber} završenom`}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-zinc-400 transition-all hover:bg-white/[0.08] hover:text-emerald-300 active:scale-[0.95]"
-                  >
-                    <Check className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canDeleteSet}
-                    onClick={() => deleteSet(idx)}
-                    aria-label={`Obriši kilažu ${set.setNumber}`}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl text-zinc-500 transition-all hover:bg-red-500/10 hover:text-red-400 active:scale-95 active:bg-red-500/20 active:text-red-400 disabled:pointer-events-none disabled:opacity-25"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="h-12 w-full rounded-2xl"
-          onClick={addExtraSet}
-        >
-          <Plus className="h-4 w-4" />
-          Dodaj
-        </Button>
       </main>
 
-      {/* Fixed Frosted Bottom Action Dock */}
+      {/* Fixed Bottom Dock */}
       <div
-        className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-white/10 bg-black/85 px-5 pt-3 backdrop-blur-2xl"
+        className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-white/[0.12] bg-black/95 px-4 pt-3 backdrop-blur-xl"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
       >
         {/* Docked Rest Timer Strip */}
         {restRemaining !== null && (
-          <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-950/40 px-3.5 py-2.5">
-            <div className="flex items-center gap-2.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-                Odmor
-              </span>
-              <span className="text-xl font-bold tabular-nums text-white">
-                {formatDuration(restRemaining)}
-              </span>
+          <div className="relative mb-3 overflow-hidden rounded-xl border border-[#D4FF00]/35 bg-[#0C0C0E] px-3.5 py-2.5">
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-[2px] bg-white/[0.08]"
+            >
+              <div
+                className="h-full bg-[#D4FF00] transition-[width] duration-200 ease-linear volt-segment-glow"
+                style={{ width: `${restProgressPct}%` }}
+              />
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  blurActiveElement();
-                  setRestEndsAt((prev) => (prev ?? Date.now()) + 30 * 1000);
-                }}
-                className="min-h-[34px] rounded-xl border border-white/[0.1] bg-white/[0.06] px-2.5 text-xs font-semibold tabular-nums text-zinc-100 transition-all active:scale-[0.97]"
-              >
-                +30s
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  blurActiveElement();
-                  triggerAppleWatchTimer(restRemaining);
-                }}
-                aria-label="Pošalji odmor na Apple Watch"
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-2.5 text-xs font-semibold text-emerald-300 transition-all active:scale-[0.97]"
-              >
-                <Watch className="h-3.5 w-3.5" />
-                Sat
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  blurActiveElement();
-                  setRestEndsAt(null);
-                }}
-                className="min-h-[34px] rounded-xl px-2.5 text-xs font-semibold text-zinc-400 transition-all hover:text-white active:scale-[0.97]"
-              >
-                Preskoči
-              </button>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+                  Odmor
+                </span>
+                <span className="font-mono text-xl font-bold leading-none tabular-nums text-[#D4FF00]">
+                  {formatDuration(restRemaining)}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    blurActiveElement();
+                    setRestTotalSeconds((prev) => prev + 30);
+                    setRestEndsAt((prev) => (prev ?? Date.now()) + 30 * 1000);
+                  }}
+                  className="min-h-[34px] rounded-lg border border-white/[0.12] bg-black px-2.5 font-mono text-xs font-bold tabular-nums text-white transition-transform duration-100 active:scale-[0.97]"
+                >
+                  +30s
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    blurActiveElement();
+                    triggerAppleWatchTimer(restRemaining);
+                  }}
+                  aria-label="Pošalji odmor na Apple Watch"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#D4FF00]/40 bg-[#D4FF00]/12 px-2.5 font-mono text-[11px] font-bold uppercase text-[#D4FF00] transition-transform duration-100 active:scale-[0.97]"
+                >
+                  <Watch className="h-3.5 w-3.5" />
+                  <span>Sat</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    blurActiveElement();
+                    setRestEndsAt(null);
+                  }}
+                  className="min-h-[34px] rounded-lg px-2 font-mono text-[11px] font-medium uppercase text-zinc-400 transition-colors hover:text-white active:scale-[0.97]"
+                >
+                  Preskoči
+                </button>
+              </div>
             </div>
           </div>
         )}
 
-        {/* Primary Navigation & Finish Controls */}
+        {/* Main Bottom Action Row */}
         <div className="flex items-center gap-2">
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="icon"
             disabled={isFirstExercise}
             aria-label="Prethodna vježba"
             onClick={() => goToExercise(draft.currentIndex - 1)}
-            className="h-12 w-12 shrink-0"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.15] bg-[#0C0C0E] text-white transition-transform duration-100 disabled:pointer-events-none disabled:opacity-30 active:scale-[0.97]"
           >
             <ArrowLeft className="h-5 w-5" />
-          </Button>
+          </button>
 
           {isLastExercise ? (
-            <Button
+            <button
               type="button"
-              className="h-12 flex-1 rounded-2xl text-base font-bold"
               onClick={openFinishDialog}
+              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#D4FF00] font-display text-lg font-extrabold uppercase tracking-wider text-black volt-segment-glow transition-transform duration-100 active:scale-[0.97]"
             >
-              <Check className="h-5 w-5 stroke-[2.5]" />
-              Završi trening
-            </Button>
+              <span>Završi trening</span>
+              <Check className="h-5 w-5 stroke-[2.75]" />
+            </button>
           ) : (
             <>
-              <Button
+              <button
                 type="button"
-                variant="secondary"
-                className="h-12 flex-1 rounded-2xl text-sm font-bold"
                 onClick={() => goToExercise(draft.currentIndex + 1)}
+                className={`inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl font-display text-lg font-extrabold uppercase tracking-wider transition-all duration-150 active:scale-[0.97] ${
+                  allCurrentSetsCompleted
+                    ? 'bg-[#D4FF00] text-black volt-segment-glow'
+                    : 'border border-white/20 bg-[#111114] text-white hover:border-white/35'
+                }`}
               >
-                Završi vježbu
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-              <Button
+                <span>Sljedeća</span>
+                <ArrowRight className="h-5 w-5 stroke-[2.5]" />
+              </button>
+
+              <button
                 type="button"
-                variant="outline"
-                className="h-12 shrink-0 rounded-2xl border-emerald-500/30 bg-emerald-500/10 px-4 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
                 onClick={openFinishDialog}
+                aria-label="Završi trening"
+                className="inline-flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/[0.15] bg-[#0C0C0E] px-3 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-zinc-300 transition-all duration-100 hover:border-red-500/40 hover:text-red-300 active:scale-[0.97]"
               >
-                Završi
-              </Button>
+                <Square className="h-3 w-3 fill-current" />
+                <span>Kraj</span>
+              </button>
             </>
           )}
         </div>
@@ -851,7 +937,7 @@ export function ActiveWorkoutView({
                 key={sub.id}
                 type="button"
                 onClick={() => swapCurrentExercise(sub)}
-                className="flex w-full items-center justify-between rounded-2xl border border-white/[0.08] bg-[#0c0c0f] p-4 text-left transition-all hover:border-emerald-500/40 active:scale-[0.97]"
+                className="flex w-full items-center justify-between rounded-xl border border-white/[0.12] bg-black p-4 text-left transition-transform duration-100 hover:border-[#D4FF00]/50 active:scale-[0.97]"
               >
                 <div className="min-w-0 pr-3">
                   <p className="font-semibold text-white">{sub.name}</p>
@@ -859,7 +945,7 @@ export function ActiveWorkoutView({
                     {EQUIPMENT_LABELS[sub.equipmentType]} · {sub.breathingCue}
                   </p>
                 </div>
-                <ArrowLeftRight className="h-4 w-4 shrink-0 text-emerald-400" />
+                <ArrowLeftRight className="h-4 w-4 shrink-0 text-[#D4FF00]" />
               </button>
             ))}
           </div>
@@ -870,15 +956,18 @@ export function ActiveWorkoutView({
       <Dialog open={finishOpen} onOpenChange={setFinishOpen}>
         <DialogContent sheet onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader>
-            <DialogTitle>Završiti trening?</DialogTitle>
-            <DialogDescription className="tabular-nums">
-              {draft.templateName} · Trajanje {formatDuration(elapsedSeconds)}
+            <DialogTitle>Završiti i spremiti dosadašnji trening?</DialogTitle>
+            <DialogDescription className="font-mono text-[11px] uppercase tracking-[0.1em] tabular-nums">
+              {draft.templateName} · {formatDuration(elapsedSeconds)}
             </DialogDescription>
           </DialogHeader>
 
           <div className="mt-4 space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="workout-note" className="text-xs font-medium text-zinc-300">
+              <label
+                htmlFor="workout-note"
+                className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-zinc-400"
+              >
                 Bilješka (opcionalno)
               </label>
               <Textarea
@@ -897,14 +986,29 @@ export function ActiveWorkoutView({
                     Spremanje...
                   </>
                 ) : (
-                  'Spremi i završi trening'
+                  'Spremi trening'
                 )}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={saving}
+                onClick={() => {
+                  blurActiveElement();
+                  setFinishOpen(false);
+                }}
+              >
+                Nastavi
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 className="w-full text-red-400 hover:text-red-300"
-                onClick={onCancelWorkout}
+                onClick={() => {
+                  blurActiveElement();
+                  onCancelWorkout();
+                }}
                 disabled={saving}
               >
                 Odustani bez spremanja

@@ -49,8 +49,8 @@ const DialogContent = React.forwardRef<
       }
       className={cn(
         sheet
-          ? 'fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[32px] border-t border-white/[0.1] bg-[#141417]/98 px-5 pt-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_-20px_60px_rgba(0,0,0,0.65)] backdrop-blur-2xl'
-          : 'fixed left-1/2 top-1/2 z-50 max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-[28px] border border-white/[0.1] bg-[#141417]/98 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_24px_80px_rgba(0,0,0,0.7)] backdrop-blur-2xl',
+          ? 'fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl border-t border-white/[0.12] bg-[#0C0C0E]/98 px-5 pt-3 backdrop-blur-2xl'
+          : 'fixed left-1/2 top-1/2 z-50 max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.12] bg-[#0C0C0E]/98 p-5 backdrop-blur-2xl',
         className
       )}
       {...props}
@@ -64,7 +64,7 @@ const DialogContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="Zatvori"
-        className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.06] text-zinc-400 transition-all hover:bg-white/[0.12] hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-[0.97]"
+        className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.12] bg-black text-zinc-400 transition-transform duration-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4FF00] active:scale-[0.97]"
       >
         <X className="h-4 w-4" />
       </DialogPrimitive.Close>
@@ -84,7 +84,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-lg font-bold tracking-tight text-zinc-50', className)}
+    className={cn('font-display text-2xl font-extrabold uppercase tracking-tight text-white', className)}
     {...props}
   />
 ));

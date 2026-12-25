@@ -24,9 +24,6 @@ interface ExerciseProgressDialogProps {
 
 function formatAxisValue(exercise: Exercise, value: number): string {
   const rounded = Number.isInteger(value) ? String(value) : value.toFixed(1);
-  if (exercise.equipmentType === 'machine') {
-    return `Ozn. ${rounded}`;
-  }
   if (exercise.equipmentType === 'bodyweight') {
     return `${rounded} ${TRACKING_UNIT_LABELS[exercise.trackingMode]}`;
   }
@@ -98,35 +95,35 @@ export function ExerciseProgressDialog({
           <>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-emerald-400" />
+                <TrendingUp className="h-4.5 w-4.5 text-[#D4FF00]" />
                 <span>Napredak vježbe</span>
               </DialogTitle>
-              <DialogDescription className="text-zinc-300">
+              <DialogDescription className="text-zinc-400">
                 {exercise.name} · {MUSCLE_GROUP_LABELS[exercise.muscleGroup]} ·{' '}
                 {EQUIPMENT_LABELS[exercise.equipmentType]}
               </DialogDescription>
             </DialogHeader>
 
             <div className="mt-4 space-y-4">
-              <div className="rounded-3xl border border-white/[0.08] bg-zinc-950/80 p-3.5">
-                <div className="mb-2 flex items-center justify-between text-[11px] text-zinc-400">
+              <div className="rounded-xl border border-white/[0.12] bg-black p-3.5">
+                <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-400">
                   <span>
-                    {exercise.equipmentType === 'barbell'
-                      ? 'Maks. radno opterećenje (kg)'
-                      : exercise.equipmentType === 'dumbbell'
-                        ? 'Maks. opterećenje (kg po ruci)'
-                        : exercise.equipmentType === 'machine'
-                          ? 'Maks. razina na spravi (Oznaka)'
-                          : exercise.trackingMode === 'seconds'
-                            ? 'Ukupno trajanje (sek.)'
-                            : 'Ukupno ponavljanja (pon.)'}
+                    {exercise.equipmentType === 'dumbbell'
+                      ? 'Maks. kilaža (kg po ruci)'
+                      : exercise.equipmentType === 'bodyweight'
+                        ? exercise.trackingMode === 'seconds'
+                          ? 'Ukupno trajanje (sek.)'
+                          : 'Ukupno ponavljanja (pon.)'
+                        : 'Maks. kilaža (kg)'}
                   </span>
-                  <span className="tabular-nums">Zadnjih {sessions.length}</span>
+                  <span className="tabular-nums text-zinc-500">
+                    Zadnjih {sessions.length}
+                  </span>
                 </div>
 
                 {sessions.length === 0 ? (
-                  <div className="flex h-28 items-center justify-center text-xs text-zinc-500">
-                    Još nema zabilježenih serija za ovu vježbu.
+                  <div className="flex h-28 items-center justify-center font-mono text-xs text-zinc-500">
+                    Još nema zabilježenih serija.
                   </div>
                 ) : (
                   <svg
@@ -137,8 +134,8 @@ export function ExerciseProgressDialog({
                   >
                     <defs>
                       <linearGradient id="gym-progress-fill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#10b981" stopOpacity="0.28" />
-                        <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+                        <stop offset="0%" stopColor="#D4FF00" stopOpacity="0.22" />
+                        <stop offset="100%" stopColor="#D4FF00" stopOpacity="0" />
                       </linearGradient>
                     </defs>
 
@@ -153,16 +150,17 @@ export function ExerciseProgressDialog({
                           y1={tick.y}
                           x2={width - padRight}
                           y2={tick.y}
-                          stroke="rgba(255,255,255,0.08)"
-                          strokeDasharray="3 3"
+                          stroke="rgba(255,255,255,0.09)"
+                          strokeDasharray="2 3"
                           strokeWidth="1"
                         />
                         <text
                           x={padLeft - 6}
                           y={tick.y + 3}
                           textAnchor="end"
-                          fill="#a1a1aa"
+                          fill="#8e8e93"
                           fontSize="9"
+                          fontFamily="var(--font-mono)"
                         >
                           {formatAxisValue(exercise, tick.val)}
                         </text>
@@ -176,7 +174,7 @@ export function ExerciseProgressDialog({
                       <path
                         d={linePath}
                         fill="none"
-                        stroke="#10b981"
+                        stroke="#D4FF00"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -189,7 +187,7 @@ export function ExerciseProgressDialog({
                         cx={x}
                         cy={y}
                         r={4}
-                        fill="#10b981"
+                        fill="#D4FF00"
                         stroke="#000000"
                         strokeWidth="2"
                       />
@@ -208,8 +206,9 @@ export function ExerciseProgressDialog({
                           x={x}
                           y={height - 6}
                           textAnchor="middle"
-                          fill="#71717a"
+                          fill="#8e8e93"
                           fontSize="9"
+                          fontFamily="var(--font-mono)"
                         >
                           {session.shortDate}
                         </text>
@@ -221,22 +220,22 @@ export function ExerciseProgressDialog({
 
               {sessions.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
                     Nedavni treninzi
                   </p>
                   <div className="space-y-1.5">
                     {[...sessions].reverse().map((s) => (
                       <div
                         key={s.workoutLogId}
-                        className="rounded-2xl border border-white/[0.06] bg-zinc-950/60 px-3.5 py-2.5 text-xs"
+                        className="rounded-xl border border-white/[0.12] bg-black px-3.5 py-2.5 text-xs"
                       >
-                        <div className="flex items-center justify-between gap-2 tabular-nums">
+                        <div className="flex items-center justify-between gap-2 font-mono tabular-nums">
                           <span className="text-zinc-400">{s.fullDate}</span>
-                          <span className="font-semibold text-zinc-100">
+                          <span className="font-bold text-[#D4FF00]">
                             {s.metricLabel}
                           </span>
                         </div>
-                        <p className="mt-1 tabular-nums text-zinc-300">
+                        <p className="mt-1 font-mono text-[11px] tabular-nums text-zinc-300">
                           {s.setsSummary}
                         </p>
                       </div>

@@ -64,13 +64,13 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-dvh flex-col justify-center bg-black px-5 py-10">
       <div className="mb-8 flex flex-col items-center text-center">
-        <div className="relative mb-4 flex h-16 w-16 items-center justify-center rounded-3xl border border-emerald-500/30 bg-[#141417] shadow-xl shadow-emerald-950/35">
-          <Dumbbell className="h-8 w-8 -rotate-45 text-emerald-400" />
+        <div className="relative mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#D4FF00]/45 bg-[#0C0C0E]">
+          <Dumbbell className="h-8 w-8 -rotate-45 text-[#D4FF00]" />
         </div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-white">
-          Gym
+        <h1 className="font-display text-5xl font-extrabold uppercase tracking-tight text-white">
+          GYM
         </h1>
-        <p className="mt-1.5 text-sm text-zinc-400">
+        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500">
           Osobni dnevnik treninga
         </p>
       </div>
@@ -120,7 +120,7 @@ export default function LoginPage() {
             )}
 
             {info && (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
+              <div className="rounded-xl border border-[#D4FF00]/40 bg-[#D4FF00]/10 px-3.5 py-2.5 text-xs text-[#D4FF00]">
                 {info}
               </div>
             )}

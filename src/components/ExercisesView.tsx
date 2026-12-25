@@ -230,25 +230,25 @@ export function ExercisesView({
 
   return (
     <div className="space-y-5 pb-32">
-      {/* iOS 18 Page Header */}
-      <h2 className="text-3xl font-extrabold tracking-tight text-white">
+      {/* Page Header */}
+      <h2 className="font-display text-4xl font-extrabold uppercase tracking-tight text-white">
         Vježbe
       </h2>
 
-      {/* Pill Segmented Control */}
+      {/* Sharp Black/White Segmented Toggle */}
       <div
         role="tablist"
         aria-label="Vježbe i predlošci"
-        className="grid grid-cols-2 rounded-2xl border border-white/[0.09] bg-[#141417] p-1"
+        className="grid grid-cols-2 rounded-xl border border-white/[0.12] bg-[#0C0C0E] p-1"
       >
         <button
           type="button"
           role="tab"
           aria-selected={segment === 'templates'}
           onClick={() => setSegment('templates')}
-          className={`min-h-[42px] rounded-xl text-sm font-bold transition-all active:scale-[0.97] ${
+          className={`min-h-[40px] rounded-lg font-mono text-xs font-bold uppercase tracking-[0.14em] transition-transform duration-100 active:scale-[0.97] ${
             segment === 'templates'
-              ? 'bg-emerald-500 text-black shadow-sm'
+              ? 'bg-white text-black'
               : 'text-zinc-400 hover:text-white'
           }`}
         >
@@ -259,9 +259,9 @@ export function ExercisesView({
           role="tab"
           aria-selected={segment === 'catalog'}
           onClick={() => setSegment('catalog')}
-          className={`min-h-[42px] rounded-xl text-sm font-bold transition-all active:scale-[0.97] ${
+          className={`min-h-[40px] rounded-lg font-mono text-xs font-bold uppercase tracking-[0.14em] transition-transform duration-100 active:scale-[0.97] ${
             segment === 'catalog'
-              ? 'bg-emerald-500 text-black shadow-sm'
+              ? 'bg-white text-black'
               : 'text-zinc-400 hover:text-white'
           }`}
         >
@@ -273,17 +273,17 @@ export function ExercisesView({
       {segment === 'templates' && (
         <div className="space-y-3.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-bold tracking-tight text-zinc-50">
+            <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-400">
               Predlošci treninga
-            </h2>
+            </h3>
             <Button size="sm" onClick={openCreateTemplate}>
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               Novi
             </Button>
           </div>
 
           <div className="space-y-2.5">
-            {templates.map((tpl) => {
+            {templates.map((tpl, tplIdx) => {
               const groups = Array.from(
                 new Set(
                   tpl.items
@@ -298,27 +298,32 @@ export function ExercisesView({
                     <button
                       type="button"
                       onClick={() => setPreviewTemplate(tpl)}
-                      className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left transition-all active:scale-[0.98]"
+                      className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left transition-transform duration-100 active:scale-[0.98]"
                     >
                       <div className="min-w-0 space-y-1.5">
-                        <p className="truncate text-base font-semibold tracking-tight text-zinc-50">
-                          {tpl.name}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
-                          <span className="tabular-nums font-medium text-zinc-300">
+                        <div className="flex items-baseline gap-2.5">
+                          <span className="font-mono text-[10px] font-bold tabular-nums text-[#D4FF00]">
+                            {String(tplIdx + 1).padStart(2, '0')}
+                          </span>
+                          <p className="truncate font-display text-2xl font-extrabold uppercase leading-none tracking-tight text-white">
+                            {tpl.name}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400">
+                          <span className="tabular-nums text-zinc-300">
                             {tpl.items.length} vježbi
                           </span>
                           {groups.slice(0, 3).map((g) => (
                             <span
                               key={g}
-                              className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-zinc-300"
+                              className="rounded border border-white/[0.12] bg-black px-2 py-0.5 text-zinc-300"
                             >
                               {MUSCLE_GROUP_LABELS[g]}
                             </span>
                           ))}
                         </div>
                       </div>
-                      <ChevronRight className="h-5 w-5 shrink-0 text-zinc-500" />
+                      <ChevronRight className="h-4.5 w-4.5 shrink-0 text-zinc-500" />
                     </button>
 
                     <Button
@@ -336,17 +341,15 @@ export function ExercisesView({
           </div>
 
           {/* One-tap Safe Seed Sync */}
-          <Card className="border-white/[0.06] bg-zinc-900/45">
-            <CardContent className="space-y-2.5 p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-zinc-100">
-                    Novi predlošci i fokus na ruke
-                  </p>
-                  <p className="mt-0.5 text-xs text-zinc-400">
-                    Sigurno ažurira vježbe i predloške bez brisanja povijesti.
-                  </p>
-                </div>
+          <Card className="bg-black">
+            <CardContent className="space-y-3 p-4">
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-white">
+                  Sinkronizacija predložaka
+                </p>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Sigurno ažurira vježbe i predloške bez brisanja povijesti.
+                </p>
               </div>
               <Button
                 type="button"
@@ -358,12 +361,14 @@ export function ExercisesView({
                 {syncing ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <RefreshCw className="h-4 w-4 text-emerald-400" />
+                  <RefreshCw className="h-4 w-4 text-[#D4FF00]" />
                 )}
                 {syncing ? 'Sinkronizacija...' : 'Sinkroniziraj nove predloške'}
               </Button>
               {syncMessage && (
-                <p className="text-center text-xs text-emerald-300">{syncMessage}</p>
+                <p className="text-center font-mono text-[11px] text-[#D4FF00]">
+                  {syncMessage}
+                </p>
               )}
             </CardContent>
           </Card>
@@ -374,11 +379,11 @@ export function ExercisesView({
       {segment === 'catalog' && (
         <div className="space-y-3.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-bold tracking-tight text-zinc-50">
+            <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-400">
               Katalog vježbi
-            </h2>
+            </h3>
             <Button size="sm" onClick={openCreateExercise}>
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               Nova vježba
             </Button>
           </div>
@@ -390,19 +395,19 @@ export function ExercisesView({
               placeholder="Pretraži vježbe..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="rounded-2xl border-white/[0.08] bg-zinc-900/65 pl-10"
+              className="pl-10"
             />
           </div>
 
-          {/* Muscle Group Filter Pills */}
+          {/* Muscle Group Filter Chips */}
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
             <button
               type="button"
               onClick={() => setMuscleFilter('all')}
-              className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-all active:scale-[0.97] ${
+              className={`min-h-[34px] shrink-0 rounded-lg border px-3 font-mono text-[10px] font-bold uppercase tracking-[0.12em] transition-transform duration-100 active:scale-[0.97] ${
                 muscleFilter === 'all'
-                  ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
-                  : 'border-white/[0.08] bg-zinc-900/65 text-zinc-400'
+                  ? 'border-[#D4FF00] bg-[#D4FF00] text-black'
+                  : 'border-white/[0.12] bg-[#0C0C0E] text-zinc-400'
               }`}
             >
               Sve
@@ -412,10 +417,10 @@ export function ExercisesView({
                 key={mg}
                 type="button"
                 onClick={() => setMuscleFilter(mg)}
-                className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-all active:scale-[0.97] ${
+                className={`min-h-[34px] shrink-0 rounded-lg border px-3 font-mono text-[10px] font-bold uppercase tracking-[0.12em] transition-transform duration-100 active:scale-[0.97] ${
                   muscleFilter === mg
-                    ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
-                    : 'border-white/[0.08] bg-zinc-900/65 text-zinc-400'
+                    ? 'border-[#D4FF00] bg-[#D4FF00] text-black'
+                    : 'border-white/[0.12] bg-[#0C0C0E] text-zinc-400'
                 }`}
               >
                 {MUSCLE_GROUP_LABELS[mg]}
@@ -423,7 +428,7 @@ export function ExercisesView({
             ))}
           </div>
 
-          {/* Exercise Cards */}
+          {/* Exercise Rows */}
           <div className="space-y-2.5">
             {filteredExercises.length === 0 ? (
               <Card>
@@ -438,16 +443,16 @@ export function ExercisesView({
                   <Card
                     key={ex.id}
                     onClick={() => onOpenProgress(ex)}
-                    className="cursor-pointer transition-all hover:border-white/[0.15] active:scale-[0.98]"
+                    className="cursor-pointer transition-colors hover:border-white/25 active:scale-[0.98]"
                   >
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1 space-y-1">
-                          <h3 className="text-base font-semibold tracking-tight text-zinc-50">
+                          <h3 className="text-base font-semibold tracking-tight text-white">
                             {ex.name}
                           </h3>
-                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400">
-                            <span className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[11px] font-medium text-zinc-300">
+                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400">
+                            <span className="rounded border border-white/[0.12] bg-black px-2 py-0.5 text-zinc-300">
                               {MUSCLE_GROUP_LABELS[ex.muscleGroup]}
                             </span>
                             <span>·</span>
@@ -455,7 +460,7 @@ export function ExercisesView({
                             {ex.equipmentType !== 'bodyweight' && (
                               <>
                                 <span>·</span>
-                                <span className="tabular-nums text-zinc-200">
+                                <span className="tabular-nums text-white">
                                   {load.primary}
                                   {load.secondary ? ` (${load.secondary})` : ''}
                                 </span>
@@ -474,7 +479,7 @@ export function ExercisesView({
                               onOpenProgress(ex);
                             }}
                           >
-                            <TrendingUp className="h-4 w-4 text-emerald-400" />
+                            <TrendingUp className="h-4 w-4 text-[#D4FF00]" />
                           </Button>
                           <Button
                             size="icon"
@@ -490,8 +495,8 @@ export function ExercisesView({
                         </div>
                       </div>
 
-                      <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-white/[0.05] bg-zinc-950/60 px-3 py-2 text-xs text-emerald-300/90">
-                        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                      <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-white/[0.1] bg-black px-3 py-2 text-xs text-zinc-300">
+                        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D4FF00]" />
                         <span>{ex.breathingCue}</span>
                       </div>
                     </CardContent>
@@ -843,7 +848,7 @@ export function ExercisesView({
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="ex-default-load">
-                      Početno ({editingEx.equipmentType === 'machine' ? 'oznaka' : 'kg'})
+                      Početna kilaža ({editingEx.equipmentType === 'dumbbell' ? 'kg/ruka' : 'kg'})
                     </Label>
                     <Input
                       id="ex-default-load"
@@ -916,7 +921,7 @@ export function ExercisesView({
                           onClick={() => toggleSubstitute(other.id)}
                           className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs transition-colors ${
                             checked
-                              ? 'bg-emerald-500/20 text-emerald-200'
+                              ? 'bg-[#D4FF00]/15 text-[#D4FF00] font-semibold'
                               : 'text-zinc-300 hover:bg-white/[0.05]'
                           }`}
                         >
