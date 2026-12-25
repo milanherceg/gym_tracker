@@ -1,5 +1,5 @@
 import { formatLoadDisplay, TRACKING_UNIT_LABELS } from '@/labels';
-import type { Exercise, SymptomLog, WorkoutLog } from '@/types';
+import type { Exercise, WorkoutLog } from '@/types';
 
 export interface ExerciseSessionPoint {
   workoutLogId: string;
@@ -9,8 +9,6 @@ export interface ExerciseSessionPoint {
   metricValue: number;
   metricLabel: string;
   setsSummary: string;
-  hasSymptom: boolean;
-  symptoms: SymptomLog[];
 }
 
 export function getLocalDateKey(dateInput: Date | string): string {
@@ -27,31 +25,6 @@ export function formatShortCroatianDate(iso: string): string {
     day: 'numeric',
     month: 'numeric',
   }).format(d);
-}
-
-/**
- * Counts how many completed workouts for `exerciseId` have occurred
- * without any logged symptom for `exerciseId` since the most recent symptom.
- */
-export function getCleanSessionsSinceLastSymptom(
-  exerciseId: string,
-  workoutLogs: WorkoutLog[]
-): number {
-  const sorted = [...workoutLogs].sort(
-    (a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime()
-  );
-
-  let cleanCount = 0;
-  for (const log of sorted) {
-    const hasSets = log.sets.some((s) => s.exerciseId === exerciseId && s.completed);
-    const hasSymptom = Boolean(log.symptoms?.some((sym) => sym.exerciseId === exerciseId));
-
-    if (!hasSets && !hasSymptom) continue;
-    if (hasSymptom) break;
-    cleanCount += 1;
-  }
-
-  return cleanCount;
 }
 
 /**
@@ -94,8 +67,6 @@ export function getExerciseProgressSessions(
       ? `${completedSets.length} × ${firstVal} ${unit}`
       : `${completedSets.length} serije (${completedSets.map((s) => s.value).join(', ')} ${unit})`;
 
-    const exSymptoms = (log.symptoms ?? []).filter((sym) => sym.exerciseId === exercise.id);
-
     points.push({
       workoutLogId: log.id,
       completedAt: log.completedAt,
@@ -108,8 +79,6 @@ export function getExerciseProgressSessions(
       metricValue,
       metricLabel,
       setsSummary,
-      hasSymptom: exSymptoms.length > 0,
-      symptoms: exSymptoms,
     });
 
     if (points.length >= limit) break;

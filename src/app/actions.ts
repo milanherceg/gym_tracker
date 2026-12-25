@@ -1,9 +1,10 @@
 'use server';
 
-import { and, desc, eq, gte, inArray, or } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { db, exercises, stretchLogs, symptomLogs, templates, workoutLogs, workoutSets } from '@/db';
+import { SEED_EXERCISES, SEED_TEMPLATES } from '@/db/seed';
 import { createClient } from '@/lib/supabase/server';
 import type {
   Exercise,
@@ -32,21 +33,21 @@ export interface SaveWorkoutInput {
   startedAt: string;
   completedAt: string;
   durationSeconds: number;
-  mealAt515: boolean | null;
-  energyLevel: number | null;
-  morningWeightKg: number | null;
-  postCheck: PostCheck;
-  note: string | null;
+  mealAt515?: boolean | null;
+  energyLevel?: number | null;
+  morningWeightKg?: number | null;
+  postCheck?: PostCheck | null;
+  note?: string | null;
   sets: WorkoutSetLog[];
-  symptoms: Omit<SymptomLog, 'workoutLogId'>[];
+  symptoms?: Omit<SymptomLog, 'workoutLogId'>[];
 }
 
 export async function saveWorkoutAction(
   input: SaveWorkoutInput
-): Promise<{ id: string; flaggedExerciseIds: string[] }> {
+): Promise<{ id: string }> {
   const userId = await requireUserId();
 
-  const { createdId, flaggedExerciseIds } = await db.transaction(async (tx) => {
+  const createdId = await db.transaction(async (tx) => {
     const [insertedLog] = await tx
       .insert(workoutLogs)
       .values({
@@ -56,10 +57,10 @@ export async function saveWorkoutAction(
         startedAt: new Date(input.startedAt),
         completedAt: new Date(input.completedAt),
         durationSeconds: Math.max(0, Math.round(input.durationSeconds)),
-        mealAt515: input.mealAt515,
-        energyLevel: input.energyLevel,
-        morningWeightKg: input.morningWeightKg,
-        postCheck: input.postCheck,
+        mealAt515: input.mealAt515 ?? null,
+        energyLevel: input.energyLevel ?? null,
+        morningWeightKg: input.morningWeightKg ?? null,
+        postCheck: input.postCheck ?? null,
         note: input.note?.trim() || null,
       })
       .returning({ id: workoutLogs.id });
@@ -80,125 +81,106 @@ export async function saveWorkoutAction(
       );
     }
 
-    if (input.symptoms.length > 0) {
-      await tx.insert(symptomLogs).values(
-        input.symptoms.map((sym) => ({
-          userId,
-          workoutLogId: insertedLog.id,
-          exerciseId: sym.exerciseId,
-          createdAt: new Date(sym.createdAt),
-          type: sym.type,
-          severity: sym.severity,
-        }))
-      );
-    }
-
-    // Safety Engine: evaluate every exercise that had a symptom logged in this workout
-    const symptomExerciseIds = Array.from(
-      new Set(input.symptoms.map((sym) => sym.exerciseId))
-    );
-    const flagged: string[] = [];
-
-    if (symptomExerciseIds.length > 0) {
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-
-      for (const exId of symptomExerciseIds) {
-        const severeSymptoms = await tx
-          .select({
-            workoutLogId: symptomLogs.workoutLogId,
-            createdAt: symptomLogs.createdAt,
-          })
-          .from(symptomLogs)
-          .where(
-            and(
-              eq(symptomLogs.userId, userId),
-              eq(symptomLogs.exerciseId, exId),
-              gte(symptomLogs.severity, 2)
-            )
-          );
-
-        const severeWorkoutIds = new Set(severeSymptoms.map((s) => s.workoutLogId));
-        if (severeWorkoutIds.size < 2) continue;
-
-        // Check 1: 2+ distinct workouts within the last 30 days
-        const recentSevereWorkoutIds = new Set(
-          severeSymptoms
-            .filter((s) => s.createdAt >= thirtyDaysAgo)
-            .map((s) => s.workoutLogId)
-        );
-        let shouldFlag = recentSevereWorkoutIds.size >= 2;
-
-        // Check 2: at least 2 of its last 3 completed workouts
-        if (!shouldFlag) {
-          const [setLogRows, symLogRows] = await Promise.all([
-            tx
-              .selectDistinct({ workoutLogId: workoutSets.workoutLogId })
-              .from(workoutSets)
-              .where(
-                and(eq(workoutSets.userId, userId), eq(workoutSets.exerciseId, exId))
-              ),
-            tx
-              .selectDistinct({ workoutLogId: symptomLogs.workoutLogId })
-              .from(symptomLogs)
-              .where(
-                and(eq(symptomLogs.userId, userId), eq(symptomLogs.exerciseId, exId))
-              ),
-          ]);
-
-          const performedIds = Array.from(
-            new Set([
-              ...setLogRows.map((r) => r.workoutLogId),
-              ...symLogRows.map((r) => r.workoutLogId),
-            ])
-          );
-
-          if (performedIds.length > 0) {
-            const last3Workouts = await tx
-              .select({ id: workoutLogs.id })
-              .from(workoutLogs)
-              .where(
-                and(
-                  eq(workoutLogs.userId, userId),
-                  inArray(workoutLogs.id, performedIds)
-                )
-              )
-              .orderBy(desc(workoutLogs.completedAt))
-              .limit(3);
-
-            const severeInLast3 = last3Workouts.filter((w) =>
-              severeWorkoutIds.has(w.id)
-            ).length;
-            if (severeInLast3 >= 2) {
-              shouldFlag = true;
-            }
-          }
-        }
-
-        if (shouldFlag) {
-          const updated = await tx
-            .update(exercises)
-            .set({ status: 'caution' })
-            .where(
-              and(
-                eq(exercises.userId, userId),
-                eq(exercises.id, exId),
-                or(eq(exercises.status, 'approved'), eq(exercises.status, 'caution'))
-              )
-            )
-            .returning({ id: exercises.id });
-
-          if (updated.length > 0) {
-            flagged.push(exId);
-          }
-        }
-      }
-    }
-
-    return { createdId: insertedLog.id, flaggedExerciseIds: flagged };
+    return insertedLog.id;
   });
 
   revalidatePath('/');
-  return { id: createdId, flaggedExerciseIds };
+  return { id: createdId };
+}
+
+export async function syncSeedTemplatesAction(): Promise<{
+  exercises: Exercise[];
+  templates: WorkoutTemplate[];
+}> {
+  const userId = await requireUserId();
+
+  await db.transaction(async (tx) => {
+    for (const ex of SEED_EXERCISES) {
+      await tx
+        .insert(exercises)
+        .values({
+          id: ex.id,
+          userId,
+          name: ex.name,
+          muscleGroup: ex.muscleGroup,
+          equipmentType: ex.equipmentType,
+          trackingMode: ex.trackingMode,
+          loadStep: ex.loadStep,
+          defaultLoad: ex.defaultLoad,
+          setupNote: ex.setupNote ?? null,
+          breathingCue: ex.breathingCue,
+          status: 'approved',
+          substituteIds: ex.substituteIds,
+        })
+        .onConflictDoUpdate({
+          target: [exercises.userId, exercises.id],
+          set: {
+            name: ex.name,
+            muscleGroup: ex.muscleGroup,
+            equipmentType: ex.equipmentType,
+            trackingMode: ex.trackingMode,
+            loadStep: ex.loadStep,
+            defaultLoad: ex.defaultLoad,
+            setupNote: ex.setupNote ?? null,
+            breathingCue: ex.breathingCue,
+            status: 'approved',
+            substituteIds: ex.substituteIds,
+          },
+        });
+    }
+
+    for (const [index, tpl] of SEED_TEMPLATES.entries()) {
+      await tx
+        .insert(templates)
+        .values({
+          id: tpl.id,
+          userId,
+          name: tpl.name,
+          sortOrder: index,
+          items: tpl.items,
+        })
+        .onConflictDoUpdate({
+          target: [templates.userId, templates.id],
+          set: {
+            name: tpl.name,
+            sortOrder: index,
+            items: tpl.items,
+          },
+        });
+    }
+  });
+
+  const [exRows, tplRows] = await Promise.all([
+    db.select().from(exercises).where(eq(exercises.userId, userId)).orderBy(asc(exercises.name)),
+    db
+      .select()
+      .from(templates)
+      .where(eq(templates.userId, userId))
+      .orderBy(asc(templates.sortOrder), asc(templates.name)),
+  ]);
+
+  revalidatePath('/');
+  return {
+    exercises: exRows.map((e) => ({
+      id: e.id,
+      name: e.name,
+      muscleGroup: e.muscleGroup,
+      equipmentType: e.equipmentType,
+      trackingMode: e.trackingMode,
+      loadStep: e.loadStep,
+      defaultLoad: e.defaultLoad,
+      setupNote: e.setupNote,
+      breathingCue: e.breathingCue,
+      status: e.status,
+      substituteIds: e.substituteIds ?? [],
+    })),
+    templates: tplRows.map((t) => ({
+      id: t.id,
+      name: t.name,
+      sortOrder: t.sortOrder,
+      items: t.items ?? [],
+    })),
+  };
 }
 
 export async function clearExerciseCautionAction(exerciseId: string): Promise<void> {
@@ -226,7 +208,7 @@ export async function upsertExerciseAction(exercise: Exercise): Promise<void> {
       defaultLoad: exercise.equipmentType === 'bodyweight' ? null : exercise.defaultLoad,
       setupNote: exercise.setupNote?.trim() || null,
       breathingCue: exercise.breathingCue.trim(),
-      status: exercise.status,
+      status: 'approved',
       substituteIds: exercise.substituteIds ?? [],
     })
     .onConflictDoUpdate({
@@ -240,7 +222,7 @@ export async function upsertExerciseAction(exercise: Exercise): Promise<void> {
         defaultLoad: exercise.equipmentType === 'bodyweight' ? null : exercise.defaultLoad,
         setupNote: exercise.setupNote?.trim() || null,
         breathingCue: exercise.breathingCue.trim(),
-        status: exercise.status,
+        status: 'approved',
         substituteIds: exercise.substituteIds ?? [],
       },
     });
@@ -314,7 +296,7 @@ export async function importBackupAction(payload: BackupPayload): Promise<{
           muscleGroup: ex.muscleGroup,
           equipmentType: ex.equipmentType,
           trackingMode: ex.trackingMode ?? 'reps',
-          loadStep: ex.loadStep ?? 1,
+          loadStep: ex.loadStep ?? 5,
           defaultLoad: ex.defaultLoad ?? null,
           setupNote: ex.setupNote ?? null,
           breathingCue: ex.breathingCue,
@@ -328,7 +310,7 @@ export async function importBackupAction(payload: BackupPayload): Promise<{
             muscleGroup: ex.muscleGroup,
             equipmentType: ex.equipmentType,
             trackingMode: ex.trackingMode ?? 'reps',
-            loadStep: ex.loadStep ?? 1,
+            loadStep: ex.loadStep ?? 5,
             defaultLoad: ex.defaultLoad ?? null,
             setupNote: ex.setupNote ?? null,
             breathingCue: ex.breathingCue,

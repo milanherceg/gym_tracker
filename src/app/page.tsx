@@ -20,7 +20,6 @@ export default async function HomePage() {
   return (
     <GymTrackerApp
       userId={user.id}
-      userEmail={user.email ?? 'Korisnik'}
       initialExercises={data.exercises}
       initialTemplates={data.templates}
       initialWorkoutLogs={data.workoutLogs}

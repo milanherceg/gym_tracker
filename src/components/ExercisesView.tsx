@@ -1,9 +1,20 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Edit3, Plus, Search, ShieldCheck, TrendingUp } from 'lucide-react';
-import { StatusBadge } from '@/components/StatusBadge';
-import { Badge } from '@/components/ui/badge';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  Edit3,
+  Loader2,
+  Play,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  TrendingUp,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -21,65 +32,167 @@ import {
   formatLoadDisplay,
   MUSCLE_GROUP_LABELS,
   MUSCLE_GROUPS,
-  STATUS_LABELS,
   TRACKING_MODE_LABELS,
+  TRACKING_UNIT_LABELS,
 } from '@/labels';
 import type {
   EquipmentType,
   Exercise,
-  ExerciseStatus,
   MuscleGroup,
+  TemplateItem,
   TrackingMode,
+  WorkoutTemplate,
 } from '@/types';
 
 interface ExercisesViewProps {
   exercises: Exercise[];
+  templates: WorkoutTemplate[];
+  onStartWorkout: (template: WorkoutTemplate) => void;
+  onSaveTemplate: (template: WorkoutTemplate) => Promise<void>;
+  onDeleteTemplate: (templateId: string) => Promise<void>;
+  onSyncSeedTemplates: () => Promise<void>;
   onSaveExercise: (exercise: Exercise) => Promise<void>;
   onDeleteExercise: (exerciseId: string) => Promise<void>;
   onOpenProgress: (exercise: Exercise) => void;
 }
 
-const STATUS_FILTERS: Array<{ value: 'all' | ExerciseStatus; label: string }> = [
-  { value: 'all', label: 'Sve' },
-  { value: 'approved', label: STATUS_LABELS.approved },
-  { value: 'caution', label: STATUS_LABELS.caution },
-  { value: 'paused', label: STATUS_LABELS.paused },
-];
+type SegmentTab = 'templates' | 'catalog';
 
 export function ExercisesView({
   exercises,
+  templates,
+  onStartWorkout,
+  onSaveTemplate,
+  onDeleteTemplate,
+  onSyncSeedTemplates,
   onSaveExercise,
   onDeleteExercise,
   onOpenProgress,
 }: ExercisesViewProps) {
+  const [segment, setSegment] = useState<SegmentTab>('templates');
+
+  // Template state
+  const [previewTemplate, setPreviewTemplate] = useState<WorkoutTemplate | null>(null);
+  const [editingTemplate, setEditingTemplate] = useState<WorkoutTemplate | null>(null);
+  const [tplName, setTplName] = useState('');
+  const [tplItems, setTplItems] = useState<TemplateItem[]>([]);
+  const [savingTpl, setSavingTpl] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+
+  // Catalog state
   const [search, setSearch] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<'all' | MuscleGroup>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | ExerciseStatus>('all');
+  const [editingEx, setEditingEx] = useState<Exercise | null>(null);
+  const [isNewEx, setIsNewEx] = useState(false);
+  const [savingEx, setSavingEx] = useState(false);
 
-  const [editing, setEditing] = useState<Exercise | null>(null);
-  const [isNew, setIsNew] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const exerciseMap = useMemo(
+    () => new Map(exercises.map((e) => [e.id, e])),
+    [exercises]
+  );
 
-  const filtered = useMemo(() => {
+  const filteredExercises = useMemo(() => {
     const q = search.trim().toLowerCase();
     return exercises.filter((ex) => {
       if (muscleFilter !== 'all' && ex.muscleGroup !== muscleFilter) return false;
-      if (statusFilter !== 'all' && ex.status !== statusFilter) return false;
       if (q && !ex.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [exercises, muscleFilter, statusFilter, search]);
+  }, [exercises, muscleFilter, search]);
 
-  function openCreate() {
-    setIsNew(true);
-    setEditing({
+  // --- Template handlers ---
+  function openCreateTemplate() {
+    const firstEx = exercises[0];
+    const items: TemplateItem[] = firstEx
+      ? [{ exerciseId: firstEx.id, targetSets: 3, targetValue: 12, restSeconds: 75 }]
+      : [];
+    setEditingTemplate({
+      id: `tpl_${Date.now()}`,
+      name: '',
+      sortOrder: templates.length,
+      items,
+    });
+    setTplName('');
+    setTplItems(items);
+  }
+
+  function openEditTemplate(tpl: WorkoutTemplate) {
+    setEditingTemplate(tpl);
+    setTplName(tpl.name);
+    setTplItems(tpl.items.map((item) => ({ ...item })));
+  }
+
+  function moveItem(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= tplItems.length) return;
+    setTplItems((prev) => {
+      const next = [...prev];
+      const temp = next[index];
+      next[index] = next[target];
+      next[target] = temp;
+      return next;
+    });
+  }
+
+  function addItemToTemplate() {
+    const unused = exercises.find(
+      (e) => !tplItems.some((item) => item.exerciseId === e.id)
+    );
+    const chosen = unused ?? exercises[0];
+    if (!chosen) return;
+    setTplItems((prev) => [
+      ...prev,
+      {
+        exerciseId: chosen.id,
+        targetSets: 3,
+        targetValue: chosen.trackingMode === 'seconds' ? 15 : 12,
+        restSeconds: 75,
+      },
+    ]);
+  }
+
+  async function saveTemplateChanges(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingTemplate || !tplName.trim() || tplItems.length === 0) return;
+    setSavingTpl(true);
+    try {
+      await onSaveTemplate({
+        id: editingTemplate.id,
+        name: tplName.trim(),
+        sortOrder: editingTemplate.sortOrder,
+        items: tplItems,
+      });
+      setEditingTemplate(null);
+    } finally {
+      setSavingTpl(false);
+    }
+  }
+
+  async function handleSyncSeed() {
+    setSyncing(true);
+    setSyncMessage(null);
+    try {
+      await onSyncSeedTemplates();
+      setSyncMessage('Predlošci i vježbe su sinkronizirani (povijest je sačuvana).');
+    } catch {
+      setSyncMessage('Sinkronizacija nije uspjela. Pokušaj ponovno.');
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  // --- Exercise handlers ---
+  function openCreateExercise() {
+    setIsNewEx(true);
+    setEditingEx({
       id: `ex_${Date.now()}`,
       name: '',
-      muscleGroup: 'chest',
+      muscleGroup: 'arms',
       equipmentType: 'machine',
       trackingMode: 'reps',
-      loadStep: 1,
-      defaultLoad: 4,
+      loadStep: 5,
+      defaultLoad: 20,
       setupNote: null,
       breathingCue: 'Izdah pri naporu, bez zadržavanja daha',
       status: 'approved',
@@ -87,212 +200,571 @@ export function ExercisesView({
     });
   }
 
-  function openEdit(ex: Exercise) {
-    setIsNew(false);
-    setEditing({ ...ex, substituteIds: [...ex.substituteIds] });
+  function openEditExercise(ex: Exercise) {
+    setIsNewEx(false);
+    setEditingEx({ ...ex, substituteIds: [...ex.substituteIds] });
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleExerciseSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!editing || !editing.name.trim() || !editing.breathingCue.trim()) return;
-    setSaving(true);
+    if (!editingEx || !editingEx.name.trim() || !editingEx.breathingCue.trim()) return;
+    setSavingEx(true);
     try {
-      await onSaveExercise(editing);
-      setEditing(null);
+      await onSaveExercise({ ...editingEx, status: 'approved' });
+      setEditingEx(null);
     } finally {
-      setSaving(false);
+      setSavingEx(false);
     }
   }
 
   function toggleSubstitute(subId: string) {
-    if (!editing) return;
-    const exists = editing.substituteIds.includes(subId);
-    setEditing({
-      ...editing,
+    if (!editingEx) return;
+    const exists = editingEx.substituteIds.includes(subId);
+    setEditingEx({
+      ...editingEx,
       substituteIds: exists
-        ? editing.substituteIds.filter((id) => id !== subId)
-        : [...editing.substituteIds, subId],
+        ? editingEx.substituteIds.filter((id) => id !== subId)
+        : [...editingEx.substituteIds, subId],
     });
   }
 
   return (
-    <div className="space-y-4 pb-24">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold text-zinc-50">Katalog vježbi</h2>
-          <p className="text-xs text-zinc-400">
-            Odobrene vježbe, postavke i sigurne zamjene
-          </p>
-        </div>
-        <Button size="sm" onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Nova vježba
-        </Button>
-      </div>
-
-      {/* Search */}
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-        <Input
-          placeholder="Pretraži vježbe..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-10"
-        />
-      </div>
-
-      {/* Status filter pills */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {STATUS_FILTERS.map((sf) => (
-          <button
-            key={sf.value}
-            type="button"
-            onClick={() => setStatusFilter(sf.value)}
-            className={`min-h-[38px] shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-              statusFilter === sf.value
-                ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-400'
-            }`}
-          >
-            {sf.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Muscle group filter pills */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+    <div className="space-y-4 pb-28">
+      {/* Pill Segmented Control */}
+      <div
+        role="tablist"
+        aria-label="Vježbe i predlošci"
+        className="grid grid-cols-2 rounded-2xl border border-white/[0.08] bg-zinc-900/70 p-1 backdrop-blur-xl"
+      >
         <button
           type="button"
-          onClick={() => setMuscleFilter('all')}
-          className={`min-h-[36px] shrink-0 rounded-xl border px-3 text-xs font-medium ${
-            muscleFilter === 'all'
-              ? 'border-zinc-500 bg-zinc-800 text-zinc-50'
-              : 'border-zinc-800 bg-zinc-950 text-zinc-400'
+          role="tab"
+          aria-selected={segment === 'templates'}
+          onClick={() => setSegment('templates')}
+          className={`min-h-[40px] rounded-xl text-sm font-semibold transition-all active:scale-[0.97] ${
+            segment === 'templates'
+              ? 'bg-emerald-500 text-zinc-950 shadow-sm'
+              : 'text-zinc-400 hover:text-zinc-100'
           }`}
         >
-          Sve grupe
+          Predlošci
         </button>
-        {MUSCLE_GROUPS.map((mg) => (
-          <button
-            key={mg}
-            type="button"
-            onClick={() => setMuscleFilter(mg)}
-            className={`min-h-[36px] shrink-0 rounded-xl border px-3 text-xs font-medium ${
-              muscleFilter === mg
-                ? 'border-zinc-500 bg-zinc-800 text-zinc-50'
-                : 'border-zinc-800 bg-zinc-950 text-zinc-400'
-            }`}
-          >
-            {MUSCLE_GROUP_LABELS[mg]}
-          </button>
-        ))}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={segment === 'catalog'}
+          onClick={() => setSegment('catalog')}
+          className={`min-h-[40px] rounded-xl text-sm font-semibold transition-all active:scale-[0.97] ${
+            segment === 'catalog'
+              ? 'bg-emerald-500 text-zinc-950 shadow-sm'
+              : 'text-zinc-400 hover:text-zinc-100'
+          }`}
+        >
+          Katalog
+        </button>
       </div>
 
-      {/* Exercise Cards */}
-      <div className="space-y-2.5">
-        {filtered.length === 0 ? (
-          <Card>
-            <CardContent className="p-6 text-center text-sm text-zinc-400">
-              Nema vježbi za odabrani filter.
+      {/* --- TEMPLATES SEGMENT --- */}
+      {segment === 'templates' && (
+        <div className="space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold tracking-tight text-zinc-50">
+              Predlošci treninga
+            </h2>
+            <Button size="sm" onClick={openCreateTemplate}>
+              <Plus className="h-4 w-4" />
+              Novi
+            </Button>
+          </div>
+
+          <div className="space-y-2.5">
+            {templates.map((tpl) => {
+              const groups = Array.from(
+                new Set(
+                  tpl.items
+                    .map((it) => exerciseMap.get(it.exerciseId)?.muscleGroup)
+                    .filter((g): g is MuscleGroup => Boolean(g))
+                )
+              );
+
+              return (
+                <Card key={tpl.id}>
+                  <div className="flex items-center justify-between gap-2 p-4">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewTemplate(tpl)}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left transition-all active:scale-[0.98]"
+                    >
+                      <div className="min-w-0 space-y-1.5">
+                        <p className="truncate text-base font-semibold tracking-tight text-zinc-50">
+                          {tpl.name}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
+                          <span className="tabular-nums font-medium text-zinc-300">
+                            {tpl.items.length} vježbi
+                          </span>
+                          {groups.slice(0, 3).map((g) => (
+                            <span
+                              key={g}
+                              className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-zinc-300"
+                            >
+                              {MUSCLE_GROUP_LABELS[g]}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <ChevronRight className="h-5 w-5 shrink-0 text-zinc-500" />
+                    </button>
+
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Uredi ${tpl.name}`}
+                      onClick={() => openEditTemplate(tpl)}
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* One-tap Safe Seed Sync */}
+          <Card className="border-white/[0.06] bg-zinc-900/45">
+            <CardContent className="space-y-2.5 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-zinc-100">
+                    Novi predlošci i fokus na ruke
+                  </p>
+                  <p className="mt-0.5 text-xs text-zinc-400">
+                    Sigurno ažurira vježbe i predloške bez brisanja povijesti.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={syncing}
+                onClick={handleSyncSeed}
+                className="w-full"
+              >
+                {syncing ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4 text-emerald-400" />
+                )}
+                {syncing ? 'Sinkronizacija...' : 'Sinkroniziraj nove predloške'}
+              </Button>
+              {syncMessage && (
+                <p className="text-center text-xs text-emerald-300">{syncMessage}</p>
+              )}
             </CardContent>
           </Card>
-        ) : (
-          filtered.map((ex) => {
-            const load = formatLoadDisplay(ex.equipmentType, ex.defaultLoad);
-            return (
-              <Card
-                key={ex.id}
-                onClick={() => onOpenProgress(ex)}
-                className="cursor-pointer transition-all hover:border-zinc-700 active:scale-[0.98]"
+        </div>
+      )}
+
+      {/* --- CATALOG SEGMENT --- */}
+      {segment === 'catalog' && (
+        <div className="space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold tracking-tight text-zinc-50">
+              Katalog vježbi
+            </h2>
+            <Button size="sm" onClick={openCreateExercise}>
+              <Plus className="h-4 w-4" />
+              Nova vježba
+            </Button>
+          </div>
+
+          {/* Search */}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+            <Input
+              placeholder="Pretraži vježbe..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="rounded-2xl border-white/[0.08] bg-zinc-900/65 pl-10"
+            />
+          </div>
+
+          {/* Muscle Group Filter Pills */}
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => setMuscleFilter('all')}
+              className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-all active:scale-[0.97] ${
+                muscleFilter === 'all'
+                  ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                  : 'border-white/[0.08] bg-zinc-900/65 text-zinc-400'
+              }`}
+            >
+              Sve
+            </button>
+            {MUSCLE_GROUPS.map((mg) => (
+              <button
+                key={mg}
+                type="button"
+                onClick={() => setMuscleFilter(mg)}
+                className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-all active:scale-[0.97] ${
+                  muscleFilter === mg
+                    ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                    : 'border-white/[0.08] bg-zinc-900/65 text-zinc-400'
+                }`}
               >
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold text-zinc-100">
-                          {ex.name}
-                        </h3>
-                        <StatusBadge status={ex.status} />
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400">
-                        <Badge variant="secondary">
-                          {MUSCLE_GROUP_LABELS[ex.muscleGroup]}
-                        </Badge>
-                        <span>·</span>
-                        <span>{EQUIPMENT_LABELS[ex.equipmentType]}</span>
-                        {ex.equipmentType !== 'bodyweight' && (
-                          <>
-                            <span>·</span>
-                            <span className="tabular-nums text-zinc-300">
-                              {load.primary}
-                              {load.secondary ? ` (${load.secondary})` : ''}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
+                {MUSCLE_GROUP_LABELS[mg]}
+              </button>
+            ))}
+          </div>
 
-                    <div className="flex items-center gap-1">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Napredak ${ex.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenProgress(ex);
-                        }}
-                      >
-                        <TrendingUp className="h-4 w-4 text-emerald-400" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Uredi ${ex.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openEdit(ex);
-                        }}
-                      >
-                        <Edit3 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="mt-2.5 flex items-start gap-2 rounded-xl bg-zinc-950/70 px-3 py-2 text-xs text-emerald-300/90">
-                    <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    <span>{ex.breathingCue}</span>
-                  </div>
+          {/* Exercise Cards */}
+          <div className="space-y-2.5">
+            {filteredExercises.length === 0 ? (
+              <Card>
+                <CardContent className="p-6 text-center text-sm text-zinc-400">
+                  Nema vježbi za odabrani filter.
                 </CardContent>
               </Card>
-            );
-          })
-        )}
-      </div>
+            ) : (
+              filteredExercises.map((ex) => {
+                const load = formatLoadDisplay(ex.equipmentType, ex.defaultLoad);
+                return (
+                  <Card
+                    key={ex.id}
+                    onClick={() => onOpenProgress(ex)}
+                    className="cursor-pointer transition-all hover:border-white/[0.15] active:scale-[0.98]"
+                  >
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <h3 className="text-base font-semibold tracking-tight text-zinc-50">
+                            {ex.name}
+                          </h3>
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400">
+                            <span className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[11px] font-medium text-zinc-300">
+                              {MUSCLE_GROUP_LABELS[ex.muscleGroup]}
+                            </span>
+                            <span>·</span>
+                            <span>{EQUIPMENT_LABELS[ex.equipmentType]}</span>
+                            {ex.equipmentType !== 'bodyweight' && (
+                              <>
+                                <span>·</span>
+                                <span className="tabular-nums text-zinc-200">
+                                  {load.primary}
+                                  {load.secondary ? ` (${load.secondary})` : ''}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
 
-      {/* Create / Edit Exercise Sheet */}
+                        <div className="flex items-center gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Napredak ${ex.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenProgress(ex);
+                            }}
+                          >
+                            <TrendingUp className="h-4 w-4 text-emerald-400" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Uredi ${ex.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEditExercise(ex);
+                            }}
+                          >
+                            <Edit3 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-white/[0.05] bg-zinc-950/60 px-3 py-2 text-xs text-emerald-300/90">
+                        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                        <span>{ex.breathingCue}</span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Template Preview Sheet */}
       <Dialog
-        open={Boolean(editing)}
+        open={Boolean(previewTemplate)}
         onOpenChange={(open) => {
-          if (!open) setEditing(null);
+          if (!open) setPreviewTemplate(null);
+        }}
+      >
+        <DialogContent sheet>
+          {previewTemplate && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{previewTemplate.name}</DialogTitle>
+                <DialogDescription className="tabular-nums">
+                  {previewTemplate.items.length} vježbi · Zagrijavanje + Trening
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="mt-4 space-y-4">
+                <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                  {previewTemplate.items.map((item, idx) => {
+                    const ex = exerciseMap.get(item.exerciseId);
+                    const unit = ex ? TRACKING_UNIT_LABELS[ex.trackingMode] : 'pon.';
+                    return (
+                      <div
+                        key={`${item.exerciseId}-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-white/[0.06] bg-zinc-950/70 px-3.5 py-2.5 text-xs"
+                      >
+                        <span className="truncate font-medium text-zinc-100">
+                          <span className="tabular-nums text-zinc-400">{idx + 1}.</span>{' '}
+                          {ex?.name ?? item.exerciseId}
+                        </span>
+                        <span className="shrink-0 tabular-nums text-zinc-400">
+                          {item.targetSets} × {item.targetValue} {unit}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <Button
+                  size="lg"
+                  className="w-full"
+                  onClick={() => {
+                    const tpl = previewTemplate;
+                    setPreviewTemplate(null);
+                    onStartWorkout(tpl);
+                  }}
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  Kreni s treningom
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Template Editor Sheet */}
+      <Dialog
+        open={Boolean(editingTemplate)}
+        onOpenChange={(open) => {
+          if (!open) setEditingTemplate(null);
         }}
       >
         <DialogContent sheet>
           <DialogHeader>
-            <DialogTitle>{isNew ? 'Nova vježba' : 'Uredi vježbu'}</DialogTitle>
+            <DialogTitle>
+              {templates.some((t) => t.id === editingTemplate?.id)
+                ? 'Uredi predložak'
+                : 'Novi predložak'}
+            </DialogTitle>
             <DialogDescription>
-              Postavi opremu, način praćenja, sigurnosne upute i zamjene.
+              Dodaj, ukloni ili promijeni redoslijed vježbi.
             </DialogDescription>
           </DialogHeader>
 
-          {editing && (
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <form onSubmit={saveTemplateChanges} className="mt-4 space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="tpl-name">Naziv predloška</Label>
+              <Input
+                id="tpl-name"
+                required
+                placeholder="npr. Push (Prsa, ramena, triceps)"
+                value={tplName}
+                onChange={(e) => setTplName(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label>Vježbe u predlošku</Label>
+                <Button type="button" size="sm" variant="outline" onClick={addItemToTemplate}>
+                  <Plus className="h-3.5 w-3.5" />
+                  Dodaj vježbu
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                {tplItems.map((item, idx) => {
+                  const ex = exerciseMap.get(item.exerciseId);
+                  return (
+                    <div
+                      key={idx}
+                      className="space-y-2 rounded-2xl border border-white/[0.08] bg-zinc-950/80 p-3"
+                    >
+                      <div className="flex items-center gap-2">
+                        <select
+                          aria-label="Odaberi vježbu"
+                          value={item.exerciseId}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setTplItems((prev) =>
+                              prev.map((it, i) =>
+                                i === idx ? { ...it, exerciseId: val } : it
+                              )
+                            );
+                          }}
+                          className="min-h-[40px] flex-1 rounded-xl border border-white/[0.1] bg-zinc-900 px-2.5 text-base text-zinc-100"
+                        >
+                          {exercises.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.name}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          aria-label="Pomakni gore"
+                          onClick={() => moveItem(idx, -1)}
+                          disabled={idx === 0}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-zinc-900 text-zinc-300 disabled:opacity-30"
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Pomakni dolje"
+                          onClick={() => moveItem(idx, 1)}
+                          disabled={idx === tplItems.length - 1}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-zinc-900 text-zinc-300 disabled:opacity-30"
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Ukloni vježbu"
+                          onClick={() =>
+                            setTplItems((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-900/50 bg-red-950/30 text-red-400"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-xs">
+                        <div>
+                          <span className="text-zinc-400">Serije</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={item.targetSets}
+                            onChange={(e) => {
+                              const v = Math.max(1, Number(e.target.value) || 1);
+                              setTplItems((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, targetSets: v } : it
+                                )
+                              );
+                            }}
+                            className="mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-zinc-900 px-2 text-center text-base tabular-nums text-zinc-100"
+                          />
+                        </div>
+                        <div>
+                          <span className="text-zinc-400">
+                            Cilj ({ex?.trackingMode === 'seconds' ? 'sek.' : 'pon.'})
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={300}
+                            value={item.targetValue}
+                            onChange={(e) => {
+                              const v = Math.max(1, Number(e.target.value) || 1);
+                              setTplItems((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, targetValue: v } : it
+                                )
+                              );
+                            }}
+                            className="mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-zinc-900 px-2 text-center text-base tabular-nums text-zinc-100"
+                          />
+                        </div>
+                        <div>
+                          <span className="text-zinc-400">Odmor (s)</span>
+                          <input
+                            type="number"
+                            min={15}
+                            max={300}
+                            step={15}
+                            value={item.restSeconds}
+                            onChange={(e) => {
+                              const v = Math.max(15, Number(e.target.value) || 60);
+                              setTplItems((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, restSeconds: v } : it
+                                )
+                              );
+                            }}
+                            className="mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-zinc-900 px-2 text-center text-base tabular-nums text-zinc-100"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              {editingTemplate &&
+                templates.some((t) => t.id === editingTemplate.id) && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={async () => {
+                      await onDeleteTemplate(editingTemplate.id);
+                      setEditingTemplate(null);
+                    }}
+                  >
+                    Obriši
+                  </Button>
+                )}
+              <Button type="submit" className="flex-1" disabled={savingTpl}>
+                {savingTpl ? 'Spremanje...' : 'Spremi predložak'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create / Edit Exercise Sheet */}
+      <Dialog
+        open={Boolean(editingEx)}
+        onOpenChange={(open) => {
+          if (!open) setEditingEx(null);
+        }}
+      >
+        <DialogContent sheet>
+          <DialogHeader>
+            <DialogTitle>{isNewEx ? 'Nova vježba' : 'Uredi vježbu'}</DialogTitle>
+            <DialogDescription>
+              Postavi opremu, početno opterećenje, upute i zamjene.
+            </DialogDescription>
+          </DialogHeader>
+
+          {editingEx && (
+            <form onSubmit={handleExerciseSubmit} className="mt-4 space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="ex-name">Naziv vježbe</Label>
                 <Input
                   id="ex-name"
                   required
-                  value={editing.name}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                  value={editingEx.name}
+                  onChange={(e) => setEditingEx({ ...editingEx, name: e.target.value })}
                 />
               </div>
 
@@ -301,14 +773,14 @@ export function ExercisesView({
                   <Label htmlFor="ex-muscle">Mišićna grupa</Label>
                   <select
                     id="ex-muscle"
-                    value={editing.muscleGroup}
+                    value={editingEx.muscleGroup}
                     onChange={(e) =>
-                      setEditing({
-                        ...editing,
+                      setEditingEx({
+                        ...editingEx,
                         muscleGroup: e.target.value as MuscleGroup,
                       })
                     }
-                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100"
+                    className="min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-zinc-950 px-3 text-base text-zinc-100"
                   >
                     {MUSCLE_GROUPS.map((mg) => (
                       <option key={mg} value={mg}>
@@ -319,67 +791,17 @@ export function ExercisesView({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="ex-status">Status</Label>
-                  <select
-                    id="ex-status"
-                    value={editing.status}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        status: e.target.value as ExerciseStatus,
-                      })
-                    }
-                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100"
-                  >
-                    <option value="approved">{STATUS_LABELS.approved}</option>
-                    <option value="caution">{STATUS_LABELS.caution}</option>
-                    <option value="paused">{STATUS_LABELS.paused}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="ex-equipment">Oprema</Label>
-                  <select
-                    id="ex-equipment"
-                    value={editing.equipmentType}
-                    onChange={(e) => {
-                      const eqType = e.target.value as EquipmentType;
-                      setEditing({
-                        ...editing,
-                        equipmentType: eqType,
-                        loadStep:
-                          eqType === 'bodyweight'
-                            ? 0
-                            : eqType === 'barbell'
-                              ? 2.5
-                              : 1,
-                        defaultLoad: eqType === 'bodyweight' ? null : (editing.defaultLoad ?? 4),
-                      });
-                    }}
-                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100"
-                  >
-                    {(Object.keys(EQUIPMENT_LABELS) as EquipmentType[]).map((eq) => (
-                      <option key={eq} value={eq}>
-                        {EQUIPMENT_LABELS[eq]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="ex-tracking">Način praćenja</Label>
+                  <Label htmlFor="ex-tracking">Praćenje</Label>
                   <select
                     id="ex-tracking"
-                    value={editing.trackingMode}
+                    value={editingEx.trackingMode}
                     onChange={(e) =>
-                      setEditing({
-                        ...editing,
+                      setEditingEx({
+                        ...editingEx,
                         trackingMode: e.target.value as TrackingMode,
                       })
                     }
-                    className="min-h-[44px] w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100"
+                    className="min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-zinc-950 px-3 text-base text-zinc-100"
                   >
                     <option value="reps">{TRACKING_MODE_LABELS.reps}</option>
                     <option value="seconds">{TRACKING_MODE_LABELS.seconds}</option>
@@ -387,24 +809,50 @@ export function ExercisesView({
                 </div>
               </div>
 
-              {editing.equipmentType !== 'bodyweight' && (
+              <div className="space-y-1.5">
+                <Label htmlFor="ex-equipment">Oprema</Label>
+                <select
+                  id="ex-equipment"
+                  value={editingEx.equipmentType}
+                  onChange={(e) => {
+                    const eqType = e.target.value as EquipmentType;
+                    setEditingEx({
+                      ...editingEx,
+                      equipmentType: eqType,
+                      loadStep: eqType === 'bodyweight' ? 0 : 5,
+                      defaultLoad:
+                        eqType === 'bodyweight' ? null : (editingEx.defaultLoad ?? 20),
+                    });
+                  }}
+                  className="min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-zinc-950 px-3 text-base text-zinc-100"
+                >
+                  {(Object.keys(EQUIPMENT_LABELS) as EquipmentType[]).map((eq) => (
+                    <option key={eq} value={eq}>
+                      {EQUIPMENT_LABELS[eq]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {editingEx.equipmentType !== 'bodyweight' && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="ex-default-load">
-                      Početno opterećenje ({editing.equipmentType === 'machine' ? 'oznaka' : 'kg'})
+                      Početno ({editingEx.equipmentType === 'machine' ? 'oznaka' : 'kg'})
                     </Label>
                     <Input
                       id="ex-default-load"
                       type="number"
                       step="any"
-                      value={editing.defaultLoad ?? ''}
+                      value={editingEx.defaultLoad ?? ''}
                       onChange={(e) =>
-                        setEditing({
-                          ...editing,
+                        setEditingEx({
+                          ...editingEx,
                           defaultLoad:
                             e.target.value === '' ? null : parseFloat(e.target.value),
                         })
                       }
+                      className="tabular-nums"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -413,26 +861,27 @@ export function ExercisesView({
                       id="ex-load-step"
                       type="number"
                       step="any"
-                      value={editing.loadStep}
+                      value={editingEx.loadStep}
                       onChange={(e) =>
-                        setEditing({
-                          ...editing,
-                          loadStep: parseFloat(e.target.value) || 1,
+                        setEditingEx({
+                          ...editingEx,
+                          loadStep: parseFloat(e.target.value) || 5,
                         })
                       }
+                      className="tabular-nums"
                     />
                   </div>
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <Label htmlFor="ex-breathing">Uputa za disanje (obavezno)</Label>
+                <Label htmlFor="ex-breathing">Uputa za disanje</Label>
                 <Input
                   id="ex-breathing"
                   required
-                  value={editing.breathingCue}
+                  value={editingEx.breathingCue}
                   onChange={(e) =>
-                    setEditing({ ...editing, breathingCue: e.target.value })
+                    setEditingEx({ ...editingEx, breathingCue: e.target.value })
                   }
                 />
               </div>
@@ -441,30 +890,29 @@ export function ExercisesView({
                 <Label htmlFor="ex-setup">Napomena za postavljanje (opcionalno)</Label>
                 <Textarea
                   id="ex-setup"
-                  value={editing.setupNote ?? ''}
+                  value={editingEx.setupNote ?? ''}
                   onChange={(e) =>
-                    setEditing({ ...editing, setupNote: e.target.value || null })
+                    setEditingEx({ ...editingEx, setupNote: e.target.value || null })
                   }
                 />
               </div>
 
-              {/* Linked Substitutes */}
               <div className="space-y-1.5">
-                <Label>Sigurne zamjenske vježbe</Label>
-                <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950 p-2">
+                <Label>Zamjenske vježbe</Label>
+                <div className="max-h-36 space-y-1 overflow-y-auto rounded-2xl border border-white/[0.08] bg-zinc-950 p-2">
                   {exercises
-                    .filter((other) => other.id !== editing.id)
+                    .filter((other) => other.id !== editingEx.id)
                     .map((other) => {
-                      const checked = editing.substituteIds.includes(other.id);
+                      const checked = editingEx.substituteIds.includes(other.id);
                       return (
                         <button
                           key={other.id}
                           type="button"
                           onClick={() => toggleSubstitute(other.id)}
-                          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs ${
+                          className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs transition-colors ${
                             checked
                               ? 'bg-emerald-500/20 text-emerald-200'
-                              : 'text-zinc-300 hover:bg-zinc-900'
+                              : 'text-zinc-300 hover:bg-white/[0.05]'
                           }`}
                         >
                           <span>{other.name}</span>
@@ -476,20 +924,20 @@ export function ExercisesView({
               </div>
 
               <div className="flex gap-2 pt-1">
-                {!isNew && (
+                {!isNewEx && (
                   <Button
                     type="button"
                     variant="destructive"
                     onClick={async () => {
-                      await onDeleteExercise(editing.id);
-                      setEditing(null);
+                      await onDeleteExercise(editingEx.id);
+                      setEditingEx(null);
                     }}
                   >
                     Obriši
                   </Button>
                 )}
-                <Button type="submit" className="flex-1" disabled={saving}>
-                  {saving ? 'Spremanje...' : 'Spremi vježbu'}
+                <Button type="submit" className="flex-1" disabled={savingEx}>
+                  {savingEx ? 'Spremanje...' : 'Spremi vježbu'}
                 </Button>
               </div>
             </form>

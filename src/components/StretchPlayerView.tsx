@@ -45,14 +45,12 @@ export function StretchPlayerView({
   const [side, setSide] = useState<StretchSide>(() => getInitialSide(0));
   const [isPaused, setIsPaused] = useState(false);
 
-  // Transition buffer state (5 seconds between sides or stretches)
   const [transition, setTransition] = useState<{
     kind: TransitionKind;
     nextIndex: number;
     nextSide: StretchSide;
   } | null>(null);
 
-  // Completion state
   const [completed, setCompleted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedDuration, setSavedDuration] = useState(0);
@@ -146,7 +144,6 @@ export function StretchPlayerView({
     [currentStretch.hasSides, side, stretchIndex, totalStretches, triggerFeedback, startTransition, finishRoutine]
   );
 
-  // Initialize timer on first mount
   useEffect(() => {
     if (currentStretch.mode === 'timed') {
       const ms = (currentStretch.durationSeconds ?? 35) * 1000;
@@ -156,7 +153,6 @@ export function StretchPlayerView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Absolute-timestamp timer + visibilitychange/focus recalculation for iOS backgrounding
   useEffect(() => {
     if (completed) return;
     const isTimedActive = Boolean(transition) || currentStretch.mode === 'timed';
@@ -181,9 +177,7 @@ export function StretchPlayerView({
     const intervalId = window.setInterval(syncRemaining, 100);
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        syncRemaining();
-      }
+      if (document.visibilityState === 'visible') syncRemaining();
     };
     const handleFocus = () => syncRemaining();
 
@@ -260,55 +254,59 @@ export function StretchPlayerView({
       ? Math.max(0, Math.min(1, remainingMs / (activeTotalSeconds * 1000)))
       : 0;
   const strokeDashoffset = CIRCLE_CIRCUMFERENCE * (1 - progressRatio);
+  const routineProgressPct = completed
+    ? 100
+    : Math.round(((stretchIndex + 1) / totalStretches) * 100);
 
   const isFirstStep = !transition && stretchIndex === 0 && side !== 'right';
 
   return (
-    <div className="flex min-h-dvh flex-col bg-zinc-950">
-      {/* Fixed Safe-Area Header */}
+    <div className="flex min-h-dvh flex-col bg-[#050507]">
+      {/* Minimal Fixed Safe-Area Header (NO finish button here) */}
       <header
-        className="fixed top-0 left-1/2 z-40 flex w-full max-w-md -translate-x-1/2 items-center justify-between border-b border-zinc-800/80 bg-zinc-950/95 px-4 pb-3 backdrop-blur-md"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}
+        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-white/[0.06] bg-[#050507]/85 px-4 pb-3 backdrop-blur-xl"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)' }}
       >
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10">
-            <Wind className="h-4 w-4 text-emerald-400" />
-          </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-              Kratko istezanje
-            </p>
-            <p className="text-sm font-bold tabular-nums text-zinc-100">
-              {completed ? 'Završeno' : `Položaj ${stretchIndex + 1} / ${totalStretches}`}
-            </p>
-          </div>
+        <div className="mb-2.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
+          <div
+            className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+            style={{ width: `${routineProgressPct}%` }}
+          />
         </div>
 
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={onExit}
-        >
-          Završi
-        </Button>
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10">
+              <Wind className="h-4 w-4 text-emerald-400" />
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                Kratko istezanje
+              </p>
+              <p className="text-sm font-bold tabular-nums text-zinc-100">
+                {completed ? 'Završeno' : `Položaj ${stretchIndex + 1} / ${totalStretches}`}
+              </p>
+            </div>
+          </div>
+        </div>
       </header>
 
       {/* Main Centered Display */}
       <main
         className="flex flex-1 flex-col justify-between px-5"
         style={{
-          paddingTop: 'calc(env(safe-area-inset-top) + 84px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)',
+          paddingTop: 'calc(env(safe-area-inset-top) + 92px)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)',
         }}
       >
         {completed ? (
           <div className="my-auto flex flex-col items-center space-y-6 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/15">
               <CheckCircle2 className="h-10 w-10 text-emerald-400" />
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-2xl font-bold text-zinc-50">
+              <h2 className="text-2xl font-bold tracking-tight text-zinc-50">
                 Istezanje završeno ✓
               </h2>
               <p className="text-sm text-zinc-400">
@@ -330,14 +328,13 @@ export function StretchPlayerView({
             </Button>
           </div>
         ) : transition ? (
-          /* 5-second Transition Buffer */
           <div className="my-auto flex flex-col items-center space-y-6 text-center">
-            <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/15 px-3.5 py-1 text-xs font-semibold text-amber-300">
+            <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3.5 py-1 text-xs font-semibold text-emerald-300">
               Priprema
             </span>
 
             <div className="space-y-2">
-              <h2 className="text-2xl font-bold tabular-nums text-zinc-50">
+              <h2 className="text-2xl font-bold tracking-tight tabular-nums text-zinc-50">
                 {transition.kind === 'side'
                   ? `Promijeni stranu — ${displaySeconds} s`
                   : `Sljedeći položaj — ${displaySeconds} s`}
@@ -349,7 +346,6 @@ export function StretchPlayerView({
               </p>
             </div>
 
-            {/* Circular Countdown */}
             <div className="relative flex h-44 w-44 items-center justify-center">
               <svg className="h-full w-full -rotate-90" viewBox="0 0 180 180">
                 <circle
@@ -371,7 +367,7 @@ export function StretchPlayerView({
                   strokeLinecap="round"
                   strokeDasharray={CIRCLE_CIRCUMFERENCE}
                   strokeDashoffset={strokeDashoffset}
-                  className="text-amber-400 transition-[stroke-dashoffset] duration-100 ease-linear"
+                  className="text-emerald-400 transition-[stroke-dashoffset] duration-100 ease-linear"
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -382,33 +378,38 @@ export function StretchPlayerView({
               </div>
             </div>
 
-            <Button
-              size="lg"
-              variant="secondary"
-              className="w-full max-w-xs"
-              onClick={() =>
-                applyStepImmediate(transition.nextIndex, transition.nextSide)
-              }
-            >
-              <FastForward className="h-4 w-4" />
-              Preskoči pauzu
-            </Button>
+            <div className="w-full max-w-xs space-y-2">
+              <Button
+                size="lg"
+                variant="secondary"
+                className="w-full"
+                onClick={() =>
+                  applyStepImmediate(transition.nextIndex, transition.nextSide)
+                }
+              >
+                <FastForward className="h-4 w-4" />
+                Preskoči pauzu
+              </Button>
+              <Button
+                variant="ghost"
+                className="w-full text-zinc-400 hover:text-zinc-200"
+                onClick={onExit}
+              >
+                Završi
+              </Button>
+            </div>
           </div>
         ) : (
-          /* Active Stretch Display */
           <>
             <div className="flex flex-col items-center space-y-5 pt-2 text-center">
-              {/* Side Badge */}
-              <span className="inline-flex items-center rounded-full border border-emerald-500/35 bg-emerald-500/15 px-4 py-1.5 text-sm font-semibold text-emerald-300">
+              <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/15 px-4 py-1.5 text-sm font-semibold text-emerald-300">
                 {getSideLabel(side)}
               </span>
 
-              {/* Stretch Name */}
-              <h2 className="max-w-sm text-2xl font-bold leading-snug text-zinc-50">
+              <h2 className="max-w-sm text-2xl font-bold leading-snug tracking-tight text-zinc-50">
                 {currentStretch.name}
               </h2>
 
-              {/* Timer or Reps Centerpiece */}
               {currentStretch.mode === 'timed' ? (
                 <div className="relative flex h-44 w-44 items-center justify-center py-2">
                   <svg className="h-full w-full -rotate-90" viewBox="0 0 180 180">
@@ -444,29 +445,40 @@ export function StretchPlayerView({
                   </div>
                 </div>
               ) : (
-                <div className="w-full max-w-sm rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-6">
+                <div className="w-full max-w-sm rounded-3xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-6">
                   <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
                     Kontrolirani pokret
                   </p>
                   <p className="mt-1.5 text-2xl font-bold tabular-nums text-zinc-50">
-                    6–8 sporih ponavljanja
+                    {currentStretch.targetReps ?? 8} sporih ponavljanja
                   </p>
                 </div>
               )}
 
-              {/* Calm Breathing & Posture Cue Card */}
-              <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4 text-left">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                  Disanje i položaj
-                </p>
-                <p className="mt-1.5 text-sm leading-relaxed text-zinc-200">
-                  {currentStretch.cue}
-                </p>
+              {/* Concise Two-Line Cue Card: Položaj + Disanje */}
+              <div className="w-full max-w-sm space-y-3 rounded-3xl border border-white/[0.08] bg-zinc-900/65 p-4 text-left backdrop-blur-xl">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Položaj
+                  </p>
+                  <p className="mt-0.5 text-sm font-medium leading-snug text-zinc-100">
+                    {currentStretch.postureCue}
+                  </p>
+                </div>
+                <div className="h-px bg-white/[0.06]" />
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                    Disanje
+                  </p>
+                  <p className="mt-0.5 text-sm font-medium leading-snug text-zinc-100">
+                    {currentStretch.breathingCue}
+                  </p>
+                </div>
               </div>
             </div>
 
-            {/* Bottom Controls */}
-            <div className="space-y-3 pt-6">
+            {/* Bottom Control Bar (with Završi moved here) */}
+            <div className="space-y-2.5 pt-6">
               {currentStretch.mode === 'timed' ? (
                 <Button
                   size="lg"
@@ -496,7 +508,7 @@ export function StretchPlayerView({
                 </Button>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-2">
                 <Button
                   variant="outline"
                   disabled={isFirstStep}
@@ -505,12 +517,16 @@ export function StretchPlayerView({
                   <ChevronLeft className="h-4 w-4" />
                   Prethodni
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleSkip}
-                >
+                <Button variant="outline" onClick={handleSkip}>
                   Preskoči
                   <SkipForward className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={onExit}
+                  className="border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  Završi
                 </Button>
               </div>
             </div>

@@ -99,9 +99,9 @@ export interface ActiveWorkoutDraft {
   templateName: string;
   startedAt: string;
   currentIndex: number;
-  preCheck: PreCheckData;
+  preCheck?: PreCheckData;
   exercises: ActiveWorkoutExerciseState[];
-  symptoms: Omit<SymptomLog, 'workoutLogId'>[];
+  symptoms?: Omit<SymptomLog, 'workoutLogId'>[];
 }
 
 export interface StretchLog {

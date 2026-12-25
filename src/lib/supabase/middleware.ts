@@ -40,7 +40,9 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/auth') ||
     pathname === '/manifest.webmanifest' ||
     pathname === '/manifest.json' ||
-    pathname === '/icon.svg';
+    pathname === '/icon.svg' ||
+    pathname.startsWith('/icon') ||
+    pathname.startsWith('/apple-icon');
 
   if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone();

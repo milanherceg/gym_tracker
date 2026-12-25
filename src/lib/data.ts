@@ -1,10 +1,9 @@
 import { asc, desc, eq } from 'drizzle-orm';
-import { db, exercises, stretchLogs, symptomLogs, templates, workoutLogs, workoutSets } from '@/db';
+import { db, exercises, stretchLogs, templates, workoutLogs, workoutSets } from '@/db';
 import { ensureUserSeeded } from '@/lib/seed-user';
 import type {
   Exercise,
   StretchLog,
-  SymptomLog,
   WorkoutLog,
   WorkoutSetLog,
   WorkoutTemplate,
@@ -20,7 +19,7 @@ export interface UserAppData {
 export async function loadUserAppData(userId: string): Promise<UserAppData> {
   await ensureUserSeeded(userId);
 
-  const [exRows, tplRows, logRows, setRows, symRows, stretchRows] = await Promise.all([
+  const [exRows, tplRows, logRows, setRows, stretchRows] = await Promise.all([
     db.select().from(exercises).where(eq(exercises.userId, userId)).orderBy(asc(exercises.name)),
     db
       .select()
@@ -37,11 +36,6 @@ export async function loadUserAppData(userId: string): Promise<UserAppData> {
       .from(workoutSets)
       .where(eq(workoutSets.userId, userId))
       .orderBy(asc(workoutSets.setNumber)),
-    db
-      .select()
-      .from(symptomLogs)
-      .where(eq(symptomLogs.userId, userId))
-      .orderBy(asc(symptomLogs.createdAt)),
     db
       .select()
       .from(stretchLogs)
@@ -64,20 +58,6 @@ export async function loadUserAppData(userId: string): Promise<UserAppData> {
       completed: s.completed,
     });
     setsByLog.set(s.workoutLogId, list);
-  }
-
-  const symptomsByLog = new Map<string, SymptomLog[]>();
-  for (const sym of symRows) {
-    const list = symptomsByLog.get(sym.workoutLogId) ?? [];
-    list.push({
-      id: sym.id,
-      workoutLogId: sym.workoutLogId,
-      exerciseId: sym.exerciseId,
-      createdAt: sym.createdAt.toISOString(),
-      type: sym.type,
-      severity: sym.severity,
-    });
-    symptomsByLog.set(sym.workoutLogId, list);
   }
 
   return {
@@ -113,7 +93,6 @@ export async function loadUserAppData(userId: string): Promise<UserAppData> {
       postCheck: l.postCheck,
       note: l.note,
       sets: setsByLog.get(l.id) ?? [],
-      symptoms: symptomsByLog.get(l.id) ?? [],
     })),
     stretchLogs: stretchRows.map((s) => ({
       id: s.id,

@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --background: #09090b;
+  --background: #050507;
   --foreground: #fafafa;
-  --card: #18181b;
+  --card: #121216;
   --card-foreground: #fafafa;
-  --muted: #27272a;
+  --muted: #1e1e24;
   --muted-foreground: #a1a1aa;
-  --border: #27272a;
+  --border: rgba(255, 255, 255, 0.08);
   --primary: #10b981;
   --primary-foreground: #052e16;
   --destructive: #ef4444;
@@ -20,6 +20,15 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   -webkit-tap-highlight-color: transparent;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Modern Web Guidance: prevent underlying page scroll under modal dialogs without mutating root overflow */

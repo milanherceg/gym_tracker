@@ -45,8 +45,8 @@ const DialogContent = React.forwardRef<
       }
       className={cn(
         sheet
-          ? 'fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border-t border-zinc-800/80 bg-zinc-900 px-5 pt-3 shadow-2xl'
-          : 'fixed left-1/2 top-1/2 z-50 max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-800/80 bg-zinc-900 p-5 shadow-2xl',
+          ? 'fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border-t border-white/[0.08] bg-zinc-900/95 px-5 pt-3 shadow-2xl backdrop-blur-xl'
+          : 'fixed left-1/2 top-1/2 z-50 max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-3xl border border-white/[0.08] bg-zinc-900/95 p-5 shadow-2xl backdrop-blur-xl',
         className
       )}
       {...props}
@@ -60,7 +60,7 @@ const DialogContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="Zatvori"
-        className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 text-zinc-400 transition-transform hover:bg-zinc-700 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-[0.98]"
+        className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.06] text-zinc-400 transition-all hover:bg-white/[0.12] hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-[0.97]"
       >
         <X className="h-4 w-4" />
       </DialogPrimitive.Close>
