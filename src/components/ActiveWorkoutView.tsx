@@ -28,6 +28,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   EQUIPMENT_LABELS,
   formatDuration,
+  formatLoadDisplay,
   formatPreviousSetReference,
   SYMPTOM_SEVERITY_LABELS,
   SYMPTOM_TYPE_LABELS,
@@ -99,6 +100,11 @@ export function ActiveWorkoutView({
   // Inline stopwatch for trackingMode === 'seconds'
   const [stopwatchSetIdx, setStopwatchSetIdx] = useState<number | null>(null);
   const [stopwatchSec, setStopwatchSec] = useState(0);
+
+  // Completed sets that the user explicitly tapped to re-expand for editing
+  const [expandedCompletedKeys, setExpandedCompletedKeys] = useState<Set<string>>(
+    () => new Set()
+  );
 
   useEffect(() => {
     if (stopwatchSetIdx === null) return;
@@ -179,10 +185,31 @@ export function ActiveWorkoutView({
   function toggleSetCompleted(setIdx: number) {
     const set = currentItem.sets[setIdx];
     const nextCompleted = !set.completed;
+    const setKey = `${currentItem.exerciseId}-${set.setNumber}`;
+    if (nextCompleted) {
+      setExpandedCompletedKeys((prev) => {
+        if (!prev.has(setKey)) return prev;
+        const next = new Set(prev);
+        next.delete(setKey);
+        return next;
+      });
+    }
     updateSet(setIdx, { completed: nextCompleted });
     if (nextCompleted) {
       setRestRemaining(currentItem.restSeconds);
     }
+  }
+
+  function toggleCompletedExpanded(setKey: string) {
+    setExpandedCompletedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(setKey)) {
+        next.delete(setKey);
+      } else {
+        next.add(setKey);
+      }
+      return next;
+    });
   }
 
   function addExtraSet() {
@@ -283,7 +310,7 @@ export function ActiveWorkoutView({
             <Timer className="h-4 w-4" />
             <span className="tabular-nums">{formatDuration(elapsedSeconds)}</span>
             <span className="text-zinc-600">·</span>
-            <span className="text-zinc-300">
+            <span className="tabular-nums text-zinc-300">
               Vježba {draft.currentIndex + 1}/{draft.exercises.length}
             </span>
           </div>
@@ -343,110 +370,183 @@ export function ActiveWorkoutView({
         </div>
 
         {/* Sets List */}
-        <div className="space-y-3">
-          {currentItem.sets.map((set, idx) => {
-            const prevSet = previousSetsByNumber.get(set.setNumber);
-            const isTimerRunning = stopwatchSetIdx === idx;
+        <div className="space-y-2.5">
+          {(() => {
+            const firstUncompletedIdx = currentItem.sets.findIndex(
+              (s) => !s.completed
+            );
 
-            return (
-              <div
-                key={set.setNumber}
-                className={`rounded-2xl border p-3.5 transition-colors ${
-                  set.completed
-                    ? 'border-emerald-500/40 bg-emerald-950/20'
-                    : 'border-zinc-800 bg-zinc-900/90'
-                }`}
-              >
-                {/* Previous workout reference */}
-                {prevSet && (
-                  <p className="mb-2 text-xs font-medium text-zinc-400">
-                    {formatPreviousSetReference(
-                      prevSet.equipmentType,
-                      prevSet.trackingMode,
-                      prevSet.loadValue,
-                      prevSet.value
-                    )}
-                  </p>
-                )}
+            return currentItem.sets.map((set, idx) => {
+              const prevSet = previousSetsByNumber.get(set.setNumber);
+              const isTimerRunning = stopwatchSetIdx === idx;
+              const setKey = `${currentItem.exerciseId}-${set.setNumber}`;
+              const isCollapsedCompleted =
+                set.completed && !expandedCompletedKeys.has(setKey);
+              const isActiveSet = !set.completed && idx === firstUncompletedIdx;
 
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-800 text-sm font-bold text-zinc-200">
-                      {set.setNumber}
-                    </span>
+              if (isCollapsedCompleted) {
+                const load = formatLoadDisplay(
+                  currentExercise.equipmentType,
+                  set.loadValue
+                );
+                const summaryValue =
+                  currentExercise.equipmentType === 'bodyweight'
+                    ? `${set.value} ${unitLabel}`
+                    : currentExercise.trackingMode === 'seconds'
+                      ? `${load.primary} × ${set.value} ${unitLabel}`
+                      : `${load.primary} × ${set.value}`;
 
-                    <LoadStepper
-                      equipmentType={currentExercise.equipmentType}
-                      value={set.loadValue}
-                      step={currentExercise.loadStep}
-                      onChange={(nextLoad) => updateSet(idx, { loadValue: nextLoad })}
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {/* Inline stopwatch for timed holds */}
-                    {currentExercise.trackingMode === 'seconds' && (
-                      <button
-                        type="button"
-                        onClick={() => toggleStopwatch(idx)}
-                        className={`flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold ${
-                          isTimerRunning
-                            ? 'border-amber-500 bg-amber-500/20 text-amber-300'
-                            : 'border-zinc-700 bg-zinc-800 text-zinc-200'
-                        }`}
-                      >
-                        {isTimerRunning ? (
-                          <>
-                            <Pause className="h-3.5 w-3.5" />
-                            <span className="tabular-nums">{stopwatchSec}s</span>
-                          </>
-                        ) : (
-                          <>
-                            <Play className="h-3.5 w-3.5" />
-                            <span>Štoperica</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-
-                    {/* Value input (reps or seconds) */}
-                    <div className="flex items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-950 px-2">
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        aria-label={`Količina (${unitLabel})`}
-                        value={set.value}
-                        onChange={(e) =>
-                          updateSet(idx, {
-                            value: Math.max(0, parseInt(e.target.value, 10) || 0),
-                          })
-                        }
-                        className="h-11 w-12 bg-transparent text-center text-base font-bold text-zinc-50 focus:outline-none"
-                      />
-                      <span className="pr-1 text-xs font-medium text-zinc-400">
-                        {unitLabel}
+                return (
+                  <button
+                    key={set.setNumber}
+                    type="button"
+                    onClick={() => toggleCompletedExpanded(setKey)}
+                    aria-label={`Uredi završenu seriju ${set.setNumber}`}
+                    className="flex w-full items-center justify-between rounded-2xl border border-emerald-500/20 bg-zinc-900/50 px-3.5 py-2.5 text-left transition-all hover:border-emerald-500/35 active:scale-[0.98]"
+                  >
+                    <div className="flex items-center gap-2.5 text-xs tabular-nums">
+                      <span className="font-semibold text-zinc-400">
+                        Serija {set.setNumber}
+                      </span>
+                      <span className="text-zinc-600">•</span>
+                      <span className="font-semibold text-zinc-200">
+                        {summaryValue}
                       </span>
                     </div>
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
+                      <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                    </span>
+                  </button>
+                );
+              }
 
-                    {/* Complete set button */}
-                    <button
-                      type="button"
-                      onClick={() => toggleSetCompleted(idx)}
-                      aria-label={set.completed ? 'Odznači seriju' : 'Označi seriju završenom'}
-                      className={`flex h-11 w-12 items-center justify-center rounded-xl border transition-colors active:scale-95 ${
-                        set.completed
-                          ? 'border-emerald-400 bg-emerald-500 text-zinc-950'
-                          : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                      }`}
-                    >
-                      <Check className="h-5 w-5 stroke-[2.5]" />
-                    </button>
+              return (
+                <div
+                  key={set.setNumber}
+                  className={`rounded-2xl border transition-all ${
+                    set.completed
+                      ? 'border-emerald-500/40 bg-emerald-950/20 p-3.5'
+                      : isActiveSet
+                        ? 'border-emerald-500/45 bg-zinc-900/90 p-4 shadow-sm shadow-emerald-950/30'
+                        : 'border-zinc-800/70 bg-zinc-900/55 px-3.5 py-2.5'
+                  }`}
+                >
+                  {/* Header row for expanded completed sets or previous workout reference */}
+                  {(set.completed || (isActiveSet && prevSet)) && (
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      {prevSet ? (
+                        <p className="text-xs font-medium tabular-nums text-zinc-400">
+                          {formatPreviousSetReference(
+                            prevSet.equipmentType,
+                            prevSet.trackingMode,
+                            prevSet.loadValue,
+                            prevSet.value
+                          )}
+                        </p>
+                      ) : (
+                        <span className="text-xs font-medium text-emerald-300">
+                          Serija {set.setNumber} · završena
+                        </span>
+                      )}
+                      {set.completed && (
+                        <button
+                          type="button"
+                          onClick={() => toggleCompletedExpanded(setKey)}
+                          className="rounded-lg px-2 py-1 text-[11px] font-semibold text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 active:scale-[0.98]"
+                        >
+                          Sažmi
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`flex items-center justify-center rounded-xl text-sm font-bold tabular-nums ${
+                          isActiveSet
+                            ? 'h-9 w-9 bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/35'
+                            : 'h-8 w-8 bg-zinc-800 text-zinc-300'
+                        }`}
+                      >
+                        {set.setNumber}
+                      </span>
+
+                      <LoadStepper
+                        equipmentType={currentExercise.equipmentType}
+                        value={set.loadValue}
+                        step={currentExercise.loadStep}
+                        onChange={(nextLoad) => updateSet(idx, { loadValue: nextLoad })}
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {/* Inline stopwatch for timed holds */}
+                      {currentExercise.trackingMode === 'seconds' && (
+                        <button
+                          type="button"
+                          onClick={() => toggleStopwatch(idx)}
+                          className={`flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-transform active:scale-[0.98] ${
+                            isTimerRunning
+                              ? 'border-amber-500 bg-amber-500/20 text-amber-300'
+                              : 'border-zinc-700 bg-zinc-800 text-zinc-200'
+                          }`}
+                        >
+                          {isTimerRunning ? (
+                            <>
+                              <Pause className="h-3.5 w-3.5" />
+                              <span className="tabular-nums">{stopwatchSec}s</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-3.5 w-3.5" />
+                              <span>Štoperica</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+
+                      {/* Value input (reps or seconds) */}
+                      <div className="flex items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-950 px-2">
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          aria-label={`Količina (${unitLabel})`}
+                          value={set.value}
+                          onChange={(e) =>
+                            updateSet(idx, {
+                              value: Math.max(0, parseInt(e.target.value, 10) || 0),
+                            })
+                          }
+                          className="h-11 w-12 bg-transparent text-center text-base font-bold tabular-nums text-zinc-50 focus:outline-none"
+                        />
+                        <span className="pr-1 text-xs font-medium text-zinc-400">
+                          {unitLabel}
+                        </span>
+                      </div>
+
+                      {/* Complete set button */}
+                      <button
+                        type="button"
+                        onClick={() => toggleSetCompleted(idx)}
+                        aria-label={set.completed ? 'Odznači seriju' : 'Označi seriju završenom'}
+                        className={`flex h-11 w-12 items-center justify-center rounded-xl border transition-all active:scale-95 ${
+                          set.completed
+                            ? 'border-emerald-400 bg-emerald-500 text-zinc-950'
+                            : isActiveSet
+                              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                              : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                        }`}
+                      >
+                        <Check className="h-5 w-5 stroke-[2.5]" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            });
+          })()}
         </div>
 
         <Button variant="outline" className="w-full" onClick={addExtraSet}>
@@ -554,7 +654,7 @@ export function ActiveWorkoutView({
                 key={sub.id}
                 type="button"
                 onClick={() => swapCurrentExercise(sub)}
-                className="flex w-full items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950 p-4 text-left hover:border-emerald-500/50"
+                className="flex w-full items-center justify-between rounded-2xl border border-zinc-800/70 bg-zinc-950 p-4 text-left transition-transform hover:border-emerald-500/50 active:scale-[0.98]"
               >
                 <div>
                   <p className="font-semibold text-zinc-100">{sub.name}</p>
@@ -642,7 +742,7 @@ export function ActiveWorkoutView({
 
       {/* Post-Check Dialog */}
       <Dialog open={postCheckOpen} onOpenChange={setPostCheckOpen}>
-        <DialogContent>
+        <DialogContent sheet>
           <DialogHeader>
             <DialogTitle>Završna provjera (Post-Check)</DialogTitle>
             <DialogDescription>

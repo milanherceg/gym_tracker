@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Safe-Guard Gym Tracker',
-    short_name: 'Safe-Guard',
+    name: 'Gym',
+    short_name: 'Gym',
     description: 'Osobni dnevnik sigurnog i kontroliranog treninga bez agresivnih metrika.',
     start_url: '/',
     display: 'standalone',
@@ -13,16 +13,21 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: 'hr',
     icons: [
       {
-        src: '/icon.svg',
-        sizes: 'any',
-        type: 'image/svg+xml',
+        src: '/icon',
+        sizes: '512x512',
+        type: 'image/png',
         purpose: 'any',
       },
       {
-        src: '/icon.svg',
+        src: '/icon',
         sizes: '512x512',
-        type: 'image/svg+xml',
+        type: 'image/png',
         purpose: 'maskable',
+      },
+      {
+        src: '/apple-icon',
+        sizes: '180x180',
+        type: 'image/png',
       },
     ],
   };

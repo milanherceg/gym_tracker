@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, Loader2 } from 'lucide-react';
+import { Dumbbell, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -64,11 +64,11 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-dvh flex-col justify-center px-5 py-10">
       <div className="mb-8 flex flex-col items-center text-center">
-        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/30 bg-zinc-900 shadow-lg shadow-emerald-950/30">
-          <ShieldCheck className="h-9 w-9 text-emerald-400" />
+        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/30 bg-zinc-900/75 shadow-lg shadow-emerald-950/30">
+          <Dumbbell className="h-8 w-8 -rotate-45 text-emerald-400" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-zinc-50">
-          Safe-Guard Gym Tracker
+          Gym
         </h1>
         <p className="mt-1.5 text-sm text-zinc-400">
           Siguran i kontroliran trening bez suvišnih metrika

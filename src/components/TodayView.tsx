@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   ChevronRight,
   Edit3,
@@ -11,6 +13,7 @@ import {
   RotateCcw,
   Sparkles,
   Trash2,
+  Wind,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,6 +46,7 @@ interface TodayViewProps {
   onStartWorkout: (template: WorkoutTemplate, preCheck: PreCheckData) => void;
   onResumeDraft: () => void;
   onDiscardDraft: () => void;
+  onStartStretch: () => void;
   onSaveTemplate: (template: WorkoutTemplate) => Promise<void>;
   onDeleteTemplate: (templateId: string) => Promise<void>;
 }
@@ -55,6 +59,7 @@ export function TodayView({
   onStartWorkout,
   onResumeDraft,
   onDiscardDraft,
+  onStartStretch,
   onSaveTemplate,
   onDeleteTemplate,
 }: TodayViewProps) {
@@ -76,8 +81,99 @@ export function TodayView({
   const [tplItems, setTplItems] = useState<TemplateItem[]>([]);
   const [savingTpl, setSavingTpl] = useState(false);
 
+  // Session-only swaps for caution exercises: templateId -> { originalExId: substituteExId }
+  const [sessionSwaps, setSessionSwaps] = useState<
+    Record<string, Record<string, string>>
+  >({});
+
   const exerciseMap = new Map(exercises.map((e) => [e.id, e]));
   const lastLog = workoutLogs[0] ?? null;
+
+  function getEffectiveTemplate(tpl: WorkoutTemplate): WorkoutTemplate {
+    const swaps = sessionSwaps[tpl.id];
+    if (!swaps) return tpl;
+    return {
+      ...tpl,
+      items: tpl.items.map((item) => ({
+        ...item,
+        exerciseId: swaps[item.exerciseId] ?? item.exerciseId,
+      })),
+    };
+  }
+
+  function getBestSubstitute(ex: Exercise): Exercise | undefined {
+    const candidates = ex.substituteIds
+      .map((id) => exerciseMap.get(id))
+      .filter((e): e is Exercise => Boolean(e));
+    return candidates.find((c) => c.status === 'approved') ?? candidates[0];
+  }
+
+  function handleSwapForSession(
+    templateId: string,
+    fromExId: string,
+    toExId: string
+  ) {
+    setSessionSwaps((prev) => ({
+      ...prev,
+      [templateId]: {
+        ...(prev[templateId] ?? {}),
+        [fromExId]: toExId,
+      },
+    }));
+  }
+
+  function renderCautionBanner(tpl: WorkoutTemplate) {
+    const effective = getEffectiveTemplate(tpl);
+    const seen = new Set<string>();
+    const cautionExercises: Exercise[] = [];
+
+    for (const item of effective.items) {
+      if (seen.has(item.exerciseId)) continue;
+      seen.add(item.exerciseId);
+      const ex = exerciseMap.get(item.exerciseId);
+      if (ex && ex.status === 'caution') {
+        cautionExercises.push(ex);
+      }
+    }
+
+    if (cautionExercises.length === 0) return null;
+
+    return (
+      <div className="space-y-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <span>Vježbe na oprezu u ovom treningu</span>
+        </div>
+        <div className="space-y-1.5">
+          {cautionExercises.map((ex) => {
+            const sub = getBestSubstitute(ex);
+            return (
+              <div
+                key={ex.id}
+                className="flex items-center justify-between gap-2 rounded-lg bg-zinc-950/60 px-2.5 py-2 text-xs"
+              >
+                <span className="min-w-0 truncate font-medium text-amber-100">
+                  {ex.name}
+                </span>
+                {sub ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSwapForSession(tpl.id, ex.id, sub.id)}
+                    className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/20 px-2.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/30"
+                  >
+                    <ArrowLeftRight className="h-3 w-3" />
+                    Zamijeni
+                  </button>
+                ) : (
+                  <span className="shrink-0 text-[11px] text-amber-300/80">Oprez</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   function openPreview(tpl: WorkoutTemplate) {
     setPreviewTemplate(tpl);
@@ -86,7 +182,7 @@ export function TodayView({
   function handleStart() {
     if (!previewTemplate) return;
     const parsedWeight = parseFloat(weightInput.replace(',', '.'));
-    onStartWorkout(previewTemplate, {
+    onStartWorkout(getEffectiveTemplate(previewTemplate), {
       mealAt515: preCheck.mealAt515,
       energyLevel: preCheck.energyLevel,
       morningWeightKg:
@@ -207,7 +303,7 @@ export function TodayView({
                 Preporuka za danas
               </Badge>
               {lastLog && (
-                <span className="text-[11px] text-zinc-400">
+                <span className="text-[11px] tabular-nums text-zinc-400">
                   Zadnji: {formatCroatianDate(lastLog.completedAt)}
                 </span>
               )}
@@ -218,8 +314,9 @@ export function TodayView({
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-xs text-zinc-300">
-              {recommendedTemplate.items.length} vježbi · rotacija Push → Pull → Legs A → Push → Pull → Legs B
+              <span className="tabular-nums">{recommendedTemplate.items.length}</span> vježbi · rotacija Push → Pull → Legs A → Push → Pull → Legs B
             </p>
+            {renderCautionBanner(recommendedTemplate)}
             <Button
               size="lg"
               className="w-full"
@@ -251,14 +348,16 @@ export function TodayView({
               <Card
                 key={tpl.id}
                 className={
-                  isRecommended ? 'border-emerald-500/30 bg-zinc-900' : 'bg-zinc-900/75'
+                  isRecommended
+                    ? 'border-emerald-500/30 bg-zinc-900/75'
+                    : 'border-zinc-800/70 bg-zinc-900/75'
                 }
               >
                 <div className="flex items-center justify-between gap-2 p-4">
                   <button
                     type="button"
                     onClick={() => openPreview(tpl)}
-                    className="flex flex-1 items-center justify-between text-left"
+                    className="flex flex-1 items-center justify-between text-left transition-transform active:scale-[0.98]"
                   >
                     <div className="min-w-0 pr-2">
                       <div className="flex items-center gap-2">
@@ -266,7 +365,7 @@ export function TodayView({
                           {tpl.name}
                         </p>
                       </div>
-                      <p className="mt-0.5 text-xs text-zinc-400">
+                      <p className="mt-0.5 text-xs tabular-nums text-zinc-400">
                         {tpl.items.length} vježbi
                       </p>
                     </div>
@@ -287,6 +386,33 @@ export function TodayView({
           })}
         </div>
       </section>
+
+      {/* Guided Stretching Secondary Card */}
+      <Card className="border-zinc-800/70 bg-zinc-900/75">
+        <CardContent className="flex items-center justify-between gap-3 p-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10">
+              <Wind className="h-5 w-5 text-emerald-400" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-zinc-100">
+                Kratko istezanje • ~6 min
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Kukovi, stražnja loža i rasterećenje donjih leđa
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="shrink-0"
+            onClick={onStartStretch}
+          >
+            Pokreni
+          </Button>
+        </CardContent>
+      </Card>
 
       {/* Preview + Pre-Check Sheet */}
       <Dialog
@@ -356,7 +482,7 @@ export function TodayView({
                           onClick={() =>
                             setPreCheck((prev) => ({ ...prev, energyLevel: lvl }))
                           }
-                          className={`min-h-[44px] rounded-xl border text-base font-bold ${
+                          className={`min-h-[44px] rounded-xl border text-base font-bold tabular-nums transition-transform active:scale-[0.98] ${
                             preCheck.energyLevel === lvl
                               ? 'border-emerald-500 bg-emerald-500 text-zinc-950'
                               : 'border-zinc-700 bg-zinc-900 text-zinc-300'
@@ -383,13 +509,16 @@ export function TodayView({
                   </div>
                 </div>
 
+                {/* Caution banner for selected template */}
+                {renderCautionBanner(previewTemplate)}
+
                 {/* Exercise preview list */}
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  <p className="text-xs font-semibold uppercase tracking-wider tabular-nums text-zinc-400">
                     Vježbe ({previewTemplate.items.length})
                   </p>
                   <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
-                    {previewTemplate.items.map((item, idx) => {
+                    {getEffectiveTemplate(previewTemplate).items.map((item, idx) => {
                       const ex = exerciseMap.get(item.exerciseId);
                       const unit = ex ? TRACKING_UNIT_LABELS[ex.trackingMode] : 'pon.';
                       return (
@@ -398,9 +527,9 @@ export function TodayView({
                           className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-xs"
                         >
                           <span className="font-medium text-zinc-200">
-                            {idx + 1}. {ex?.name ?? item.exerciseId}
+                            <span className="tabular-nums">{idx + 1}.</span> {ex?.name ?? item.exerciseId}
                           </span>
-                          <span className="shrink-0 text-zinc-400">
+                          <span className="shrink-0 tabular-nums text-zinc-400">
                             {item.targetSets} × {item.targetValue} {unit}
                           </span>
                         </div>

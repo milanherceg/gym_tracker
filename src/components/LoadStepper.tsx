@@ -65,15 +65,15 @@ export function LoadStepper({ equipmentType, value, step, onChange }: LoadSteppe
           onKeyDown={(e) => {
             if (e.key === 'Enter') commitEdit();
           }}
-          className="h-11 w-24 rounded-xl border border-emerald-500 bg-zinc-950 px-2 text-center text-base font-bold text-zinc-50 focus:outline-none"
+          className="h-11 w-24 rounded-xl border border-emerald-500 bg-zinc-950 px-2 text-center text-base font-bold tabular-nums text-zinc-50 focus:outline-none"
         />
       ) : (
         <button
           type="button"
           onClick={startEditing}
-          className="flex min-h-[44px] min-w-[88px] flex-col items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-center active:bg-zinc-900"
+          className="flex min-h-[44px] min-w-[88px] flex-col items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-center transition-transform active:scale-[0.98] active:bg-zinc-900"
         >
-          <span className="text-sm font-bold leading-tight text-zinc-50">
+          <span className="text-sm font-bold leading-tight tabular-nums text-zinc-50">
             {display.primary}
           </span>
           {display.secondary && (

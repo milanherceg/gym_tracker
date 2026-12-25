@@ -24,6 +24,7 @@ export default async function HomePage() {
       initialExercises={data.exercises}
       initialTemplates={data.templates}
       initialWorkoutLogs={data.workoutLogs}
+      initialStretchLogs={data.stretchLogs}
     />
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Edit3, Plus, Search, ShieldCheck } from 'lucide-react';
+import { Edit3, Plus, Search, ShieldCheck, TrendingUp } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,6 +36,7 @@ interface ExercisesViewProps {
   exercises: Exercise[];
   onSaveExercise: (exercise: Exercise) => Promise<void>;
   onDeleteExercise: (exerciseId: string) => Promise<void>;
+  onOpenProgress: (exercise: Exercise) => void;
 }
 
 const STATUS_FILTERS: Array<{ value: 'all' | ExerciseStatus; label: string }> = [
@@ -49,6 +50,7 @@ export function ExercisesView({
   exercises,
   onSaveExercise,
   onDeleteExercise,
+  onOpenProgress,
 }: ExercisesViewProps) {
   const [search, setSearch] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<'all' | MuscleGroup>('all');
@@ -198,7 +200,11 @@ export function ExercisesView({
           filtered.map((ex) => {
             const load = formatLoadDisplay(ex.equipmentType, ex.defaultLoad);
             return (
-              <Card key={ex.id} className="bg-zinc-900/80">
+              <Card
+                key={ex.id}
+                onClick={() => onOpenProgress(ex)}
+                className="cursor-pointer transition-all hover:border-zinc-700 active:scale-[0.98]"
+              >
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1 space-y-1">
@@ -217,7 +223,7 @@ export function ExercisesView({
                         {ex.equipmentType !== 'bodyweight' && (
                           <>
                             <span>·</span>
-                            <span className="text-zinc-300">
+                            <span className="tabular-nums text-zinc-300">
                               {load.primary}
                               {load.secondary ? ` (${load.secondary})` : ''}
                             </span>
@@ -226,14 +232,30 @@ export function ExercisesView({
                       </div>
                     </div>
 
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={`Uredi ${ex.name}`}
-                      onClick={() => openEdit(ex)}
-                    >
-                      <Edit3 className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Napredak ${ex.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenProgress(ex);
+                        }}
+                      >
+                        <TrendingUp className="h-4 w-4 text-emerald-400" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Uredi ${ex.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEdit(ex);
+                        }}
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="mt-2.5 flex items-start gap-2 rounded-xl bg-zinc-950/70 px-3 py-2 text-xs text-emerald-300/90">

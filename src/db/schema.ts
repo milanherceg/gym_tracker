@@ -113,3 +113,12 @@ export const symptomLogs = pgTable('symptom_logs', {
   type: text('type').$type<SymptomType>().notNull(),
   severity: integer('severity').$type<SymptomSeverity>().notNull(),
 });
+
+export const stretchLogs = pgTable('stretch_logs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => authUsers.id, { onDelete: 'cascade' }),
+  completedAt: timestamp('completed_at', { withTimezone: true }).notNull().defaultNow(),
+  durationSeconds: integer('duration_seconds').notNull(),
+});

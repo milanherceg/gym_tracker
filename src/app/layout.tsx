@@ -2,17 +2,13 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Safe-Guard Gym Tracker',
+  title: 'Gym',
   description: 'Osobni dnevnik sigurnog i kontroliranog treninga.',
-  applicationName: 'Safe-Guard Gym Tracker',
+  applicationName: 'Gym',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Safe-Guard',
-  },
-  icons: {
-    icon: '/icon.svg',
-    apple: '/icon.svg',
+    title: 'Gym',
   },
 };
 

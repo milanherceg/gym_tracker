@@ -104,4 +104,10 @@ export interface ActiveWorkoutDraft {
   symptoms: Omit<SymptomLog, 'workoutLogId'>[];
 }
 
+export interface StretchLog {
+  id: string;
+  completedAt: string;
+  durationSeconds: number;
+}
+
 export type NavTab = 'today' | 'exercises' | 'history';

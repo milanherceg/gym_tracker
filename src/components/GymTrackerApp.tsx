@@ -1,11 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CalendarDays, Dumbbell, History, Lock, LogOut, ShieldCheck } from 'lucide-react';
 import {
+  CalendarDays,
+  CheckCircle2,
+  Dumbbell,
+  History,
+  Lock,
+  LogOut,
+  Wind,
+} from 'lucide-react';
+import {
+  clearExerciseCautionAction,
   deleteExerciseAction,
   deleteTemplateAction,
   importBackupAction,
+  saveStretchLogAction,
   saveWorkoutAction,
   signOutAction,
   upsertExerciseAction,
@@ -13,6 +23,7 @@ import {
   type BackupPayload,
 } from '@/app/actions';
 import { ActiveWorkoutView } from '@/components/ActiveWorkoutView';
+import { ExerciseProgressDialog } from '@/components/ExerciseProgressDialog';
 import { ExercisesView } from '@/components/ExercisesView';
 import { HistoryView } from '@/components/HistoryView';
 import {
@@ -21,13 +32,18 @@ import {
   PinSettingsDialog,
   setStoredPin,
 } from '@/components/PinGate';
+import { StretchPlayerView } from '@/components/StretchPlayerView';
 import { TodayView } from '@/components/TodayView';
+import { Button } from '@/components/ui/button';
+import { formatDuration } from '@/labels';
+import { unlockStretchAudio } from '@/lib/stretch-audio';
 import type {
   ActiveWorkoutDraft,
   Exercise,
   NavTab,
   PostCheck,
   PreCheckData,
+  StretchLog,
   WorkoutLog,
   WorkoutTemplate,
 } from '@/types';
@@ -38,6 +54,7 @@ interface GymTrackerAppProps {
   initialExercises: Exercise[];
   initialTemplates: WorkoutTemplate[];
   initialWorkoutLogs: WorkoutLog[];
+  initialStretchLogs: StretchLog[];
 }
 
 const DRAFT_KEY_PREFIX = 'sg_active_workout_v1_';
@@ -48,11 +65,13 @@ export function GymTrackerApp({
   initialExercises,
   initialTemplates,
   initialWorkoutLogs,
+  initialStretchLogs,
 }: GymTrackerAppProps) {
   const [tab, setTab] = useState<NavTab>('today');
   const [exercises, setExercises] = useState<Exercise[]>(initialExercises);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>(initialTemplates);
   const [workoutLogs, setWorkoutLogs] = useState<WorkoutLog[]>(initialWorkoutLogs);
+  const [stretchLogs, setStretchLogs] = useState<StretchLog[]>(initialStretchLogs);
 
   // Sync with server props on revalidation
   useEffect(() => {
@@ -67,15 +86,25 @@ export function GymTrackerApp({
     setWorkoutLogs(initialWorkoutLogs);
   }, [initialWorkoutLogs]);
 
+  useEffect(() => {
+    setStretchLogs(initialStretchLogs);
+  }, [initialStretchLogs]);
+
   // PIN gate state
   const [storedPin, setPinState] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
+  const [progressExerciseId, setProgressExerciseId] = useState<string | null>(null);
 
   // LocalStorage workout draft
   const draftKey = `${DRAFT_KEY_PREFIX}${userId}`;
   const [draft, setDraft] = useState<ActiveWorkoutDraft | null>(null);
   const [inFocusMode, setInFocusMode] = useState(false);
+  const [inStretchMode, setInStretchMode] = useState(false);
+  const [completedWorkoutSummary, setCompletedWorkoutSummary] = useState<{
+    templateName: string;
+    durationSeconds: number;
+  } | null>(null);
 
   useEffect(() => {
     const pin = getStoredPin(userId);
@@ -173,7 +202,7 @@ export function GymTrackerApp({
     );
     const allSets = draft.exercises.flatMap((ex) => ex.sets);
 
-    const { id } = await saveWorkoutAction({
+    const { id, flaggedExerciseIds } = await saveWorkoutAction({
       templateId: draft.templateId,
       templateName: draft.templateName,
       startedAt: draft.startedAt,
@@ -187,6 +216,17 @@ export function GymTrackerApp({
       sets: allSets,
       symptoms: draft.symptoms,
     });
+
+    if (flaggedExerciseIds.length > 0) {
+      const flaggedSet = new Set(flaggedExerciseIds);
+      setExercises((prev) =>
+        prev.map((ex) =>
+          flaggedSet.has(ex.id) && ex.status === 'approved'
+            ? { ...ex, status: 'caution' }
+            : ex
+        )
+      );
+    }
 
     const newLog: WorkoutLog = {
       id,
@@ -207,7 +247,10 @@ export function GymTrackerApp({
     setWorkoutLogs((prev) => [newLog, ...prev]);
     persistDraft(null);
     setInFocusMode(false);
-    setTab('history');
+    setCompletedWorkoutSummary({
+      templateName: newLog.templateName,
+      durationSeconds: newLog.durationSeconds,
+    });
   }
 
   function handleSavePin(pin: string | null) {
@@ -226,6 +269,21 @@ export function GymTrackerApp({
   }
 
   // Focus Mode hides bottom nav
+  if (inStretchMode) {
+    return (
+      <StretchPlayerView
+        onCompleteRoutine={async (durationSeconds) => {
+          const saved = await saveStretchLogAction(durationSeconds);
+          setStretchLogs((prev) => [saved, ...prev]);
+        }}
+        onExit={() => {
+          setInStretchMode(false);
+          setTab('today');
+        }}
+      />
+    );
+  }
+
   if (inFocusMode && draft) {
     return (
       <ActiveWorkoutView
@@ -242,6 +300,63 @@ export function GymTrackerApp({
     );
   }
 
+  if (completedWorkoutSummary) {
+    return (
+      <div
+        className="flex min-h-dvh flex-col items-center justify-center bg-zinc-950 px-5 text-center"
+        style={{
+          paddingTop: 'calc(env(safe-area-inset-top) + 24px)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)',
+        }}
+      >
+        <div className="w-full max-w-sm space-y-6">
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15">
+            <CheckCircle2 className="h-10 w-10 text-emerald-400" />
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-2xl font-bold text-zinc-50">
+              Trening spremljen ✓
+            </h2>
+            <p className="text-base font-medium text-zinc-200">
+              {completedWorkoutSummary.templateName}
+            </p>
+            <p className="text-xs tabular-nums text-zinc-400">
+              Trajanje: {formatDuration(completedWorkoutSummary.durationSeconds)}
+            </p>
+          </div>
+
+          <div className="space-y-3 pt-2">
+            <Button
+              size="lg"
+              variant="secondary"
+              className="w-full"
+              onClick={() => {
+                unlockStretchAudio();
+                setCompletedWorkoutSummary(null);
+                setInStretchMode(true);
+              }}
+            >
+              <Wind className="h-4 w-4 text-emerald-400" />
+              Odradi istezanje (6 min)
+            </Button>
+
+            <Button
+              size="lg"
+              className="w-full"
+              onClick={() => {
+                setCompletedWorkoutSummary(null);
+                setTab('today');
+              }}
+            >
+              Povratak na Danas
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-dvh flex-col">
       {/* Top App Header */}
@@ -250,12 +365,12 @@ export function GymTrackerApp({
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}
       >
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-zinc-900">
-            <ShieldCheck className="h-5 w-5 text-emerald-400" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-zinc-900/75">
+            <Dumbbell className="h-4.5 w-4.5 -rotate-45 text-emerald-400" />
           </div>
           <div>
             <h1 className="text-sm font-bold leading-tight text-zinc-50">
-              Safe-Guard
+              Gym
             </h1>
             <p className="max-w-[170px] truncate text-[11px] text-zinc-400">
               {userEmail}
@@ -268,10 +383,10 @@ export function GymTrackerApp({
             type="button"
             onClick={() => setPinDialogOpen(true)}
             aria-label="Postavke PIN-a"
-            className={`flex h-10 w-10 items-center justify-center rounded-xl border ${
+            className={`flex h-10 w-10 items-center justify-center rounded-xl border transition-transform active:scale-[0.98] ${
               storedPin
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-400'
+                : 'border-zinc-800/70 bg-zinc-900/75 text-zinc-400'
             }`}
           >
             <Lock className="h-4 w-4" />
@@ -280,7 +395,7 @@ export function GymTrackerApp({
             type="button"
             onClick={() => signOutAction()}
             aria-label="Odjava"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-100"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-800/70 bg-zinc-900/75 text-zinc-400 transition-transform hover:text-zinc-100 active:scale-[0.98]"
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -301,6 +416,10 @@ export function GymTrackerApp({
             onStartWorkout={handleStartWorkout}
             onResumeDraft={() => setInFocusMode(true)}
             onDiscardDraft={() => persistDraft(null)}
+            onStartStretch={() => {
+              unlockStretchAudio();
+              setInStretchMode(true);
+            }}
             onSaveTemplate={async (tpl) => {
               await upsertTemplateAction(tpl);
               setTemplates((prev) => {
@@ -320,6 +439,7 @@ export function GymTrackerApp({
         {tab === 'exercises' && (
           <ExercisesView
             exercises={exercises}
+            onOpenProgress={(ex) => setProgressExerciseId(ex.id)}
             onSaveExercise={async (ex) => {
               await upsertExerciseAction(ex);
               setExercises((prev) => {
@@ -339,8 +459,10 @@ export function GymTrackerApp({
         {tab === 'history' && (
           <HistoryView
             workoutLogs={workoutLogs}
+            stretchLogs={stretchLogs}
             exercises={exercises}
             templates={templates}
+            onOpenProgress={(ex) => setProgressExerciseId(ex.id)}
             onImportBackup={async (payload: BackupPayload) => {
               return await importBackupAction(payload);
             }}
@@ -384,6 +506,18 @@ export function GymTrackerApp({
         onOpenChange={setPinDialogOpen}
         hasPin={Boolean(storedPin)}
         onSavePin={handleSavePin}
+      />
+
+      <ExerciseProgressDialog
+        exercise={exercises.find((e) => e.id === progressExerciseId) ?? null}
+        workoutLogs={workoutLogs}
+        onClose={() => setProgressExerciseId(null)}
+        onClearCaution={async (exId) => {
+          await clearExerciseCautionAction(exId);
+          setExercises((prev) =>
+            prev.map((e) => (e.id === exId ? { ...e, status: 'approved' } : e))
+          );
+        }}
       />
     </div>
   );

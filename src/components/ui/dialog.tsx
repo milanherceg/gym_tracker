@@ -40,21 +40,27 @@ const DialogContent = React.forwardRef<
       ref={ref}
       style={
         sheet
-          ? { paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)', ...style }
+          ? { paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)', ...style }
           : style
       }
       className={cn(
         sheet
-          ? 'fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border-t border-zinc-800 bg-zinc-900 p-5 shadow-2xl'
-          : 'fixed left-1/2 top-1/2 z-50 max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl',
+          ? 'fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border-t border-zinc-800/80 bg-zinc-900 px-5 pt-3 shadow-2xl'
+          : 'fixed left-1/2 top-1/2 z-50 max-h-[88dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-800/80 bg-zinc-900 p-5 shadow-2xl',
         className
       )}
       {...props}
     >
+      {sheet && (
+        <div
+          aria-hidden="true"
+          className="mx-auto mb-3.5 h-1 w-10 rounded-full bg-zinc-700/80"
+        />
+      )}
       {children}
       <DialogPrimitive.Close
         aria-label="Zatvori"
-        className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+        className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 text-zinc-400 transition-transform hover:bg-zinc-700 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-[0.98]"
       >
         <X className="h-4 w-4" />
       </DialogPrimitive.Close>
