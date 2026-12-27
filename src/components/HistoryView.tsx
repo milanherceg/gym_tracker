@@ -323,7 +323,7 @@ export function HistoryView({
   }
 
   return (
-    <div className="space-y-5 pb-6">
+    <div className="space-y-5">
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-1">
           <h2 className="font-display text-4xl font-extrabold uppercase tracking-tight text-white">

@@ -44,7 +44,7 @@ const DialogContent = React.forwardRef<
       }}
       style={
         sheet
-          ? { paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)', ...style }
+          ? { paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)', ...style }
           : style
       }
       className={cn(

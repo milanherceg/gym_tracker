@@ -262,8 +262,8 @@ export function StretchPlayerView({
       <div className="flex h-full w-full max-w-md flex-col overflow-hidden bg-black">
         {/* Safe-Area Header */}
         <header
-          className="shrink-0 border-b border-white/[0.12] bg-black/95 px-4 pb-2.5 backdrop-blur-xl"
-          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 8px)' }}
+          className="shrink-0 border-b border-white/[0.12] bg-black px-4 pb-2.5"
+          style={{ paddingTop: '12px' }}
         >
           <div className="mb-2 flex gap-1" aria-hidden="true">
             {STRETCH_ROUTINE.map((item, idx) => {
@@ -469,8 +469,8 @@ export function StretchPlayerView({
         {/* Bottom Control Dock */}
         {!completed && (
           <div
-            className="w-full shrink-0 border-t border-white/[0.12] bg-black/95 px-4 pt-2.5 backdrop-blur-xl"
-            style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}
+            className="w-full shrink-0 border-t border-white/[0.12] bg-[#08080A] px-4 pt-2.5"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' }}
           >
             {transition ? (
               <div className="space-y-2">

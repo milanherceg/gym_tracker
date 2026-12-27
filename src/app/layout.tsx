@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   applicationName: 'Gym',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'black',
     title: 'Gym',
   },
 };
@@ -53,8 +53,8 @@ export default function RootLayout({
       lang="hr"
       className={`${barlowCondensed.variable} ${plusJakartaSans.variable} ${jetBrainsMono.variable} dark`}
     >
-      <body className="h-full bg-black font-sans text-white antialiased selection:bg-[#D4FF00]/30 selection:text-[#D4FF00]">
-        <div className="mx-auto min-h-full max-w-md bg-black shadow-2xl shadow-black/90">
+      <body className="min-h-[100vh] min-h-[100lvh] bg-black font-sans text-white antialiased selection:bg-[#D4FF00]/30 selection:text-[#D4FF00]">
+        <div className="mx-auto min-h-[100lvh] max-w-md bg-black">
           {children}
         </div>
       </body>

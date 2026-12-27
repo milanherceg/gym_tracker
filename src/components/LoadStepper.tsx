@@ -20,7 +20,7 @@ export function LoadStepper({ equipmentType, value, step, onChange }: LoadSteppe
     return null;
   }
 
-  const effectiveStep = equipmentType === 'machine' ? 1 : step > 0 ? step : 2.5;
+  const effectiveStep = equipmentType === 'dumbbell' ? 1 : step > 0 ? step : 5;
   const current = value ?? 0;
   const display = formatLoadDisplay(equipmentType, current);
 

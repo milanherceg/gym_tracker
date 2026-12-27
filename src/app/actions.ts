@@ -1,6 +1,6 @@
 'use server';
 
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, count, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
@@ -165,6 +165,33 @@ export async function syncSeedTemplatesAction(): Promise<{
           },
         });
     }
+
+    await tx
+      .update(exercises)
+      .set({ loadStep: 1 })
+      .where(
+        and(eq(exercises.userId, userId), eq(exercises.equipmentType, 'dumbbell'))
+      );
+
+    const [legacyTricepsUsage] = await tx
+      .select({ value: count() })
+      .from(workoutSets)
+      .where(
+        and(
+          eq(workoutSets.userId, userId),
+          eq(workoutSets.exerciseId, 'ex_triceps_bar_pushdown')
+        )
+      );
+    if ((legacyTricepsUsage?.value ?? 0) === 0) {
+      await tx
+        .delete(exercises)
+        .where(
+          and(
+            eq(exercises.userId, userId),
+            eq(exercises.id, 'ex_triceps_bar_pushdown')
+          )
+        );
+    }
   });
 
   const [exRows, tplRows] = await Promise.all([
@@ -212,6 +239,15 @@ export async function clearExerciseCautionAction(exerciseId: string): Promise<vo
 export async function upsertExerciseAction(exercise: Exercise): Promise<void> {
   const userId = await requireUserId();
 
+  const normalizedLoadStep =
+    exercise.equipmentType === 'bodyweight'
+      ? 0
+      : exercise.equipmentType === 'dumbbell'
+        ? 1
+        : exercise.loadStep > 0
+          ? exercise.loadStep
+          : 5;
+
   await db
     .insert(exercises)
     .values({
@@ -221,7 +257,7 @@ export async function upsertExerciseAction(exercise: Exercise): Promise<void> {
       muscleGroup: exercise.muscleGroup,
       equipmentType: exercise.equipmentType,
       trackingMode: exercise.trackingMode,
-      loadStep: exercise.equipmentType === 'bodyweight' ? 0 : exercise.loadStep,
+      loadStep: normalizedLoadStep,
       defaultLoad: exercise.equipmentType === 'bodyweight' ? null : exercise.defaultLoad,
       setupNote: exercise.setupNote?.trim() || null,
       breathingCue: exercise.breathingCue.trim(),
@@ -235,7 +271,7 @@ export async function upsertExerciseAction(exercise: Exercise): Promise<void> {
         muscleGroup: exercise.muscleGroup,
         equipmentType: exercise.equipmentType,
         trackingMode: exercise.trackingMode,
-        loadStep: exercise.equipmentType === 'bodyweight' ? 0 : exercise.loadStep,
+        loadStep: normalizedLoadStep,
         defaultLoad: exercise.equipmentType === 'bodyweight' ? null : exercise.defaultLoad,
         setupNote: exercise.setupNote?.trim() || null,
         breathingCue: exercise.breathingCue.trim(),
@@ -304,6 +340,14 @@ export async function importBackupAction(payload: BackupPayload): Promise<{
 
   await db.transaction(async (tx) => {
     for (const ex of payload.exercises ?? []) {
+      const normalizedLoadStep =
+        ex.equipmentType === 'bodyweight'
+          ? 0
+          : ex.equipmentType === 'dumbbell'
+            ? 1
+            : ex.loadStep && ex.loadStep > 0
+              ? ex.loadStep
+              : 5;
       await tx
         .insert(exercises)
         .values({
@@ -313,7 +357,7 @@ export async function importBackupAction(payload: BackupPayload): Promise<{
           muscleGroup: ex.muscleGroup,
           equipmentType: ex.equipmentType,
           trackingMode: ex.trackingMode ?? 'reps',
-          loadStep: ex.loadStep ?? 5,
+          loadStep: normalizedLoadStep,
           defaultLoad: ex.defaultLoad ?? null,
           setupNote: ex.setupNote ?? null,
           breathingCue: ex.breathingCue,
@@ -327,7 +371,7 @@ export async function importBackupAction(payload: BackupPayload): Promise<{
             muscleGroup: ex.muscleGroup,
             equipmentType: ex.equipmentType,
             trackingMode: ex.trackingMode ?? 'reps',
-            loadStep: ex.loadStep ?? 5,
+            loadStep: normalizedLoadStep,
             defaultLoad: ex.defaultLoad ?? null,
             setupNote: ex.setupNote ?? null,
             breathingCue: ex.breathingCue,

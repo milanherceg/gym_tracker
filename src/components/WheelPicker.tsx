@@ -37,7 +37,8 @@ export function WheelPicker({
         ? defaultValue
         : 20;
 
-  const resolvedStep = step !== undefined && step > 0 ? step : 5;
+  const resolvedStep =
+    equipmentType === 'dumbbell' ? 1 : step !== undefined && step > 0 ? step : 5;
 
   const options = useMemo(() => {
     const minVal = resolvedStep < 5 ? resolvedStep : 5;

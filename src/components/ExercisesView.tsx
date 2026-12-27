@@ -417,7 +417,7 @@ export function ExercisesView({
   }
 
   return (
-    <div className="space-y-5 pb-6">
+    <div className="space-y-5">
       {/* Page Header */}
       <h2 className="font-display text-4xl font-extrabold uppercase tracking-tight text-white">
         Vježbe
@@ -957,11 +957,17 @@ export function ExercisesView({
                       loadStep:
                         eqType === 'bodyweight'
                           ? 0
-                          : editingEx.loadStep > 0
-                            ? editingEx.loadStep
-                            : 5,
+                          : eqType === 'dumbbell'
+                            ? 1
+                            : editingEx.loadStep > 0 && editingEx.equipmentType !== 'dumbbell'
+                              ? editingEx.loadStep
+                              : 5,
                       defaultLoad:
-                        eqType === 'bodyweight' ? null : (editingEx.defaultLoad ?? 20),
+                        eqType === 'bodyweight'
+                          ? null
+                          : eqType === 'dumbbell'
+                            ? (editingEx.defaultLoad ?? 8)
+                            : (editingEx.defaultLoad ?? 20),
                     });
                   }}
                   className="min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-zinc-950 px-3 text-base text-zinc-100"
@@ -1011,7 +1017,9 @@ export function ExercisesView({
                       onChange={(e) =>
                         setEditingEx({
                           ...editingEx,
-                          loadStep: parseFloat(e.target.value) || 5,
+                          loadStep:
+                            parseFloat(e.target.value) ||
+                            (editingEx.equipmentType === 'dumbbell' ? 1 : 5),
                         })
                       }
                       className="tabular-nums"

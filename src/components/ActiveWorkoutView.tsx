@@ -55,6 +55,7 @@ import { blurActiveElement } from '@/lib/utils';
 import type {
   ActiveWorkoutDraft,
   ActiveWorkoutExerciseState,
+  EquipmentType,
   Exercise,
   LastExercisePerformanceMap,
   WorkoutLog,
@@ -76,9 +77,13 @@ function formatCompactNum(val: number | null): string {
   return Number.isInteger(num) ? String(num) : String(Number(num.toFixed(1)));
 }
 
-function formatCompactSetSummary(set: WorkoutSetLog): string {
+function formatCompactSetSummary(
+  set: WorkoutSetLog,
+  equipmentTypeOverride?: EquipmentType
+): string {
   const secSuffix = set.trackingMode === 'seconds' ? 's' : '';
-  if (set.equipmentType === 'bodyweight') {
+  const eqType = equipmentTypeOverride ?? set.equipmentType;
+  if (eqType === 'bodyweight') {
     return `${set.value}${secSuffix}`;
   }
   return `${formatCompactNum(set.loadValue)}×${set.value}${secSuffix}`;
@@ -420,6 +425,12 @@ export function ActiveWorkoutView({
   const canDeleteSet = currentItem.sets.length > 1;
   const allCurrentSetsCompleted = currentItem.sets.every((s) => s.completed);
   const unitLabel = TRACKING_UNIT_LABELS[currentExercise.trackingMode];
+  const resolvedLoadStep =
+    currentExercise.equipmentType === 'dumbbell'
+      ? 1
+      : currentExercise.loadStep > 0
+        ? currentExercise.loadStep
+        : 5;
   const displayedRestRemaining = isPaused
     ? pausedRestRemaining && pausedRestRemaining > 0
       ? pausedRestRemaining
@@ -791,8 +802,8 @@ export function ActiveWorkoutView({
       <div className="flex h-full w-full max-w-md flex-col overflow-hidden bg-black">
         {/* Ultra-Compact 2-Row Safe-Area Header */}
         <header
-          className="shrink-0 border-b border-white/[0.12] bg-black/95 px-4 pb-2.5 backdrop-blur-xl"
-          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 8px)' }}
+          className="shrink-0 border-b border-white/[0.12] bg-black px-4 pb-2.5"
+          style={{ paddingTop: '12px' }}
         >
           {/* Row 1: 01/06 + Live Stopwatch (with inline PAUZIRANO) + [Pause] [List] [Swap?] */}
           <div className="flex items-center justify-between gap-2">
@@ -932,7 +943,10 @@ export function ActiveWorkoutView({
           >
             {currentItem.sets.map((set, idx) => {
               const isSelected = idx === safeSetIdx;
-              const summary = formatCompactSetSummary(set);
+              const summary = formatCompactSetSummary(
+                set,
+                currentExercise.equipmentType
+              );
 
               let pillClass = 'border-white/15 bg-[#0C0C0E] text-zinc-500';
               if (isSelected && set.completed) {
@@ -1020,7 +1034,7 @@ export function ActiveWorkoutView({
                   key={`${currentItem.id}-${currentItem.exerciseId}-${activeSet.setNumber}`}
                   equipmentType={currentExercise.equipmentType}
                   value={activeSet.loadValue}
-                  step={currentExercise.loadStep}
+                  step={resolvedLoadStep}
                   defaultValue={currentExercise.defaultLoad}
                   unitHint={
                     isBilateralSimultaneousExercise(currentExercise)
@@ -1160,8 +1174,8 @@ export function ActiveWorkoutView({
 
         {/* Bottom Dock (Flush to Physical Bottom Edge) */}
         <div
-          className="w-full shrink-0 border-t border-white/[0.12] bg-black/95 px-4 pt-2.5 backdrop-blur-xl"
-          style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}
+          className="w-full shrink-0 border-t border-white/[0.12] bg-[#08080A] px-4 pt-2.5"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' }}
         >
           {/* Compact Docked Rest Timer Strip */}
           {displayedRestRemaining !== null && (

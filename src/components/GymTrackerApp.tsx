@@ -289,7 +289,18 @@ export function GymTrackerApp({
       effectiveNow - new Date(draft.startedAt).getTime() - (draft.accumulatedPausedMs ?? 0)
     );
     const durationSeconds = Math.max(1, Math.floor(elapsedMs / 1000));
-    const allSets = draft.exercises.flatMap((ex) => ex.sets);
+    const exerciseMap = new Map(exercises.map((e) => [e.id, e]));
+    const allSets = draft.exercises.flatMap((ex) =>
+      ex.sets.map((s) => {
+        const currentEx = exerciseMap.get(s.exerciseId);
+        const eqType = currentEx?.equipmentType ?? s.equipmentType;
+        return {
+          ...s,
+          equipmentType: eqType,
+          loadValue: eqType === 'bodyweight' ? null : s.loadValue,
+        };
+      })
+    );
 
     const { id } = await saveWorkoutAction({
       templateId: draft.templateId,
@@ -421,8 +432,8 @@ export function GymTrackerApp({
       <div
         className="fixed inset-0 z-20 flex flex-col items-center justify-center overflow-y-auto bg-black px-5 text-center"
         style={{
-          paddingTop: 'calc(env(safe-area-inset-top) + 24px)',
-          paddingBottom: 'max(env(safe-area-inset-bottom), 24px)',
+          paddingTop: '24px',
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
         }}
       >
         <div className="w-full max-w-sm space-y-6">
@@ -479,12 +490,13 @@ export function GymTrackerApp({
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-black">
+    <>
       {/* Minimal Swiss Athletic Top Header (NO email anywhere) */}
-      <header
-        className="fixed top-0 left-1/2 z-40 flex w-full max-w-md -translate-x-1/2 items-center justify-between border-b border-white/[0.12] bg-black/90 px-5 pb-3 backdrop-blur-xl"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)' }}
-      >
+      <header className="fixed top-0 left-0 right-0 z-40 border-b border-white/[0.12] bg-black/95">
+        <div
+          className="mx-auto flex w-full max-w-md items-center justify-between px-5 pb-3"
+          style={{ paddingTop: '12px' }}
+        >
         <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold uppercase leading-none tracking-tight text-white">
           <span
             aria-hidden="true"
@@ -530,14 +542,14 @@ export function GymTrackerApp({
             </button>
           )}
         </div>
+        </div>
       </header>
 
       {/* Main Content */}
       <main
-        className="min-h-full flex-1 px-5"
+        className="min-h-[100vh] min-h-[100lvh] px-5 pb-28"
         style={{
-          paddingTop: 'calc(env(safe-area-inset-top) + 68px)',
-          paddingBottom: 'calc(max(env(safe-area-inset-bottom), 8px) + 76px)',
+          paddingTop: '68px',
         }}
       >
         {tab === 'today' && (
@@ -626,8 +638,11 @@ export function GymTrackerApp({
       {/* High-Contrast Docked Bottom Navigation */}
       <nav
         aria-label="Glavna navigacija"
-        className="fixed bottom-0 inset-x-0 z-30 border-t border-white/[0.12] bg-black/95 backdrop-blur-xl"
-        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}
+        className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/[0.12] bg-[#08080A]"
+        style={{
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6px)',
+          paddingTop: '10px',
+        }}
       >
         <div className="mx-auto grid max-w-md grid-cols-3">
           {[
@@ -645,13 +660,13 @@ export function GymTrackerApp({
                   blurActiveElement();
                   setTab(item.id);
                 }}
-                className={`relative flex min-h-[56px] flex-col items-center justify-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-transform duration-100 active:scale-[0.97] ${
+                className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] transition-transform duration-100 active:scale-[0.97] ${
                   active ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-x-7 top-0 h-[2px] transition-opacity ${
+                  className={`absolute inset-x-7 -top-[10px] h-[2px] transition-opacity ${
                     active ? 'bg-[#D4FF00] opacity-100 volt-segment-glow' : 'opacity-0'
                   }`}
                 />
@@ -680,6 +695,6 @@ export function GymTrackerApp({
           setTab('history');
         }}
       />
-    </div>
+    </>
   );
 }

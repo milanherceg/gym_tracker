@@ -526,7 +526,7 @@ export function ExerciseAnalyticsSheet({
                   })}
                 </div>
 
-                {metricOptions.length > 1 && (
+                {metricOptions.length > 1 ? (
                   <div
                     role="tablist"
                     aria-label="Metrika"
@@ -555,7 +555,11 @@ export function ExerciseAnalyticsSheet({
                       );
                     })}
                   </div>
-                )}
+                ) : metricOptions.length === 1 ? (
+                  <span className="inline-flex min-h-[30px] items-center rounded-md border border-[#D4FF00]/40 bg-[#D4FF00]/10 px-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#D4FF00]">
+                    {metricOptions[0].label}
+                  </span>
+                ) : null}
               </div>
             </div>
 
