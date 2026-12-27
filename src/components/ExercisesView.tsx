@@ -2,19 +2,33 @@
 
 import { useMemo, useState } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
+  closestCenter,
+  DndContext,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
   ChevronRight,
   Edit3,
+  GripVertical,
   Loader2,
   Play,
   Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
   Trash2,
-  TrendingUp,
 } from 'lucide-react';
+import { ExerciseSparkline } from '@/components/ExerciseSparkline';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -30,11 +44,14 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   EQUIPMENT_LABELS,
   formatLoadDisplay,
+  isBilateralSimultaneousExercise,
   MUSCLE_GROUP_LABELS,
   MUSCLE_GROUPS,
   TRACKING_MODE_LABELS,
   TRACKING_UNIT_LABELS,
 } from '@/labels';
+import type { ExerciseCatalogSummary } from '@/lib/analytics-shared';
+import { blurActiveElement } from '@/lib/utils';
 import type {
   EquipmentType,
   Exercise,
@@ -44,9 +61,152 @@ import type {
   WorkoutTemplate,
 } from '@/types';
 
+interface EditableTemplateItem extends TemplateItem {
+  uid: string;
+}
+
+interface SortableTemplateItemRowProps {
+  item: EditableTemplateItem;
+  index: number;
+  exercises: Exercise[];
+  selectedExercise?: Exercise;
+  onUpdate: (patch: Partial<TemplateItem>) => void;
+  onRemove: () => void;
+}
+
+function SortableTemplateItemRow({
+  item,
+  index,
+  exercises,
+  selectedExercise,
+  onUpdate,
+  onRemove,
+}: SortableTemplateItemRowProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: item.uid });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      className={`touch-drag-item select-none space-y-2 rounded-2xl border p-3 transition-colors ${
+        isDragging
+          ? 'relative z-20 touch-none border-[#D4FF00] bg-[#141418] shadow-[0_0_20px_rgba(212,255,0,0.22)]'
+          : 'border-white/[0.08] bg-zinc-950/80'
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 pr-0.5">
+          <GripVertical
+            aria-hidden="true"
+            className={`h-4 w-4 ${isDragging ? 'text-[#D4FF00]' : 'text-zinc-600'}`}
+          />
+          <span className="w-5 font-mono text-[11px] font-bold tabular-nums text-[#D4FF00]">
+            {String(index + 1).padStart(2, '0')}
+          </span>
+        </div>
+
+        <select
+          aria-label="Odaberi vježbu"
+          value={item.exerciseId}
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onChange={(e) => onUpdate({ exerciseId: e.target.value })}
+          className="min-h-[40px] flex-1 rounded-xl border border-white/[0.1] bg-zinc-900 px-2.5 text-base text-zinc-100"
+        >
+          {exercises.map((opt) => (
+            <option key={opt.id} value={opt.id}>
+              {opt.name}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          aria-label="Ukloni vježbu"
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onClick={() => {
+            blurActiveElement();
+            onRemove();
+          }}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-900/50 bg-red-950/30 text-red-400"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 text-xs">
+        <div>
+          <span className="text-zinc-400">Serije</span>
+          <input
+            type="number"
+            min={1}
+            max={10}
+            value={item.targetSets}
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onChange={(e) =>
+              onUpdate({ targetSets: Math.max(1, Number(e.target.value) || 1) })
+            }
+            className="mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-zinc-900 px-2 text-center text-base tabular-nums text-zinc-100"
+          />
+        </div>
+        <div>
+          <span className="text-zinc-400">
+            Cilj ({selectedExercise?.trackingMode === 'seconds' ? 'sek.' : 'pon.'})
+          </span>
+          <input
+            type="number"
+            min={1}
+            max={300}
+            value={item.targetValue}
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onChange={(e) =>
+              onUpdate({ targetValue: Math.max(1, Number(e.target.value) || 1) })
+            }
+            className="mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-zinc-900 px-2 text-center text-base tabular-nums text-zinc-100"
+          />
+        </div>
+        <div>
+          <span className="text-zinc-400">Odmor (s)</span>
+          <input
+            type="number"
+            min={15}
+            max={300}
+            step={15}
+            value={item.restSeconds}
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onChange={(e) =>
+              onUpdate({ restSeconds: Math.max(15, Number(e.target.value) || 60) })
+            }
+            className="mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-zinc-900 px-2 text-center text-base tabular-nums text-zinc-100"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface ExercisesViewProps {
   exercises: Exercise[];
   templates: WorkoutTemplate[];
+  exerciseSummaries: Record<string, ExerciseCatalogSummary>;
   onStartWorkout: (template: WorkoutTemplate) => void;
   onSaveTemplate: (template: WorkoutTemplate) => Promise<void>;
   onDeleteTemplate: (templateId: string) => Promise<void>;
@@ -61,6 +221,7 @@ type SegmentTab = 'templates' | 'catalog';
 export function ExercisesView({
   exercises,
   templates,
+  exerciseSummaries,
   onStartWorkout,
   onSaveTemplate,
   onDeleteTemplate,
@@ -75,8 +236,17 @@ export function ExercisesView({
   const [previewTemplate, setPreviewTemplate] = useState<WorkoutTemplate | null>(null);
   const [editingTemplate, setEditingTemplate] = useState<WorkoutTemplate | null>(null);
   const [tplName, setTplName] = useState('');
-  const [tplItems, setTplItems] = useState<TemplateItem[]>([]);
+  const [tplItems, setTplItems] = useState<EditableTemplateItem[]>([]);
   const [savingTpl, setSavingTpl] = useState(false);
+
+  const sensors = useSensors(
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 6 },
+    }),
+    useSensor(MouseSensor, {
+      activationConstraint: { distance: 6 },
+    })
+  );
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
@@ -103,39 +273,56 @@ export function ExercisesView({
 
   // --- Template handlers ---
   function openCreateTemplate() {
+    blurActiveElement();
     const firstEx = exercises[0];
-    const items: TemplateItem[] = firstEx
-      ? [{ exerciseId: firstEx.id, targetSets: 3, targetValue: 12, restSeconds: 75 }]
+    const now = Date.now();
+    const items: EditableTemplateItem[] = firstEx
+      ? [
+          {
+            uid: `tpl_item_${now}_0_${firstEx.id}`,
+            exerciseId: firstEx.id,
+            targetSets: 3,
+            targetValue: 12,
+            restSeconds: 75,
+          },
+        ]
       : [];
     setEditingTemplate({
-      id: `tpl_${Date.now()}`,
+      id: `tpl_${now}`,
       name: '',
       sortOrder: templates.length,
-      items,
+      items: items.map(({ uid: _uid, ...rest }) => rest),
     });
     setTplName('');
     setTplItems(items);
   }
 
   function openEditTemplate(tpl: WorkoutTemplate) {
+    blurActiveElement();
+    const now = Date.now();
     setEditingTemplate(tpl);
     setTplName(tpl.name);
-    setTplItems(tpl.items.map((item) => ({ ...item })));
+    setTplItems(
+      tpl.items.map((item, idx) => ({
+        ...item,
+        uid: `tpl_item_${now}_${idx}_${item.exerciseId}`,
+      }))
+    );
   }
 
-  function moveItem(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= tplItems.length) return;
+  function handleReorderTemplateItems(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
     setTplItems((prev) => {
-      const next = [...prev];
-      const temp = next[index];
-      next[index] = next[target];
-      next[target] = temp;
-      return next;
+      const oldIndex = prev.findIndex((it) => it.uid === active.id);
+      const newIndex = prev.findIndex((it) => it.uid === over.id);
+      if (oldIndex < 0 || newIndex < 0) return prev;
+      return arrayMove(prev, oldIndex, newIndex);
     });
   }
 
   function addItemToTemplate() {
+    blurActiveElement();
     const unused = exercises.find(
       (e) => !tplItems.some((item) => item.exerciseId === e.id)
     );
@@ -144,6 +331,7 @@ export function ExercisesView({
     setTplItems((prev) => [
       ...prev,
       {
+        uid: `tpl_item_${Date.now()}_${prev.length}_${chosen.id}`,
         exerciseId: chosen.id,
         targetSets: 3,
         targetValue: chosen.trackingMode === 'seconds' ? 15 : 12,
@@ -161,7 +349,7 @@ export function ExercisesView({
         id: editingTemplate.id,
         name: tplName.trim(),
         sortOrder: editingTemplate.sortOrder,
-        items: tplItems,
+        items: tplItems.map(({ uid: _uid, ...rest }) => rest),
       });
       setEditingTemplate(null);
     } finally {
@@ -229,7 +417,7 @@ export function ExercisesView({
   }
 
   return (
-    <div className="space-y-5 pb-32">
+    <div className="space-y-5 pb-6">
       {/* Page Header */}
       <h2 className="font-display text-4xl font-extrabold uppercase tracking-tight text-white">
         Vježbe
@@ -438,66 +626,85 @@ export function ExercisesView({
               </Card>
             ) : (
               filteredExercises.map((ex) => {
-                const load = formatLoadDisplay(ex.equipmentType, ex.defaultLoad);
+                const summary = exerciseSummaries[ex.id];
+                const isBilateral = isBilateralSimultaneousExercise(ex);
+                const isBodyweight = ex.equipmentType === 'bodyweight';
+                const unit = TRACKING_UNIT_LABELS[ex.trackingMode];
+                const sessionCount = summary?.sessionCount ?? 0;
+                const displayLoad =
+                  sessionCount > 0 && summary?.lastLoad !== null
+                    ? formatLoadDisplay(ex.equipmentType, summary.lastLoad, {
+                        bilateral: isBilateral,
+                      })
+                    : formatLoadDisplay(ex.equipmentType, ex.defaultLoad, {
+                        bilateral: isBilateral,
+                      });
+
+                const lastReadout =
+                  sessionCount > 0
+                    ? isBodyweight
+                      ? `${ex.trackingMode === 'seconds' ? summary.lastTotalSeconds : summary.lastTotalReps} ${unit}`
+                      : `${displayLoad.primary}${summary.lastReps !== null ? ` × ${summary.lastReps}` : ''}`
+                    : isBodyweight
+                      ? 'Bez zapisa'
+                      : `${displayLoad.primary} (zadano)`;
+
                 return (
                   <Card
                     key={ex.id}
-                    onClick={() => onOpenProgress(ex)}
-                    className="cursor-pointer transition-colors hover:border-white/25 active:scale-[0.98]"
+                    onClick={() => {
+                      blurActiveElement();
+                      onOpenProgress(ex);
+                    }}
+                    className="cursor-pointer transition-colors hover:border-white/25 active:scale-[0.985]"
                   >
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between gap-2">
+                    <CardContent className="p-3.5">
+                      <div className="flex items-center justify-between gap-2.5">
                         <div className="min-w-0 flex-1 space-y-1">
-                          <h3 className="text-base font-semibold tracking-tight text-white">
+                          <h3 className="truncate text-[15px] font-semibold leading-tight tracking-tight text-white">
                             {ex.name}
                           </h3>
-                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400">
-                            <span className="rounded border border-white/[0.12] bg-black px-2 py-0.5 text-zinc-300">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-400">
+                            <span className="text-zinc-300">
                               {MUSCLE_GROUP_LABELS[ex.muscleGroup]}
                             </span>
-                            <span>·</span>
-                            <span>{EQUIPMENT_LABELS[ex.equipmentType]}</span>
-                            {ex.equipmentType !== 'bodyweight' && (
-                              <>
-                                <span>·</span>
-                                <span className="tabular-nums text-white">
-                                  {load.primary}
-                                  {load.secondary ? ` (${load.secondary})` : ''}
-                                </span>
-                              </>
-                            )}
+                            <span className="text-zinc-600">·</span>
+                            <span>
+                              {isBilateral ? 'Obje ruke' : EQUIPMENT_LABELS[ex.equipmentType]}
+                            </span>
+                            <span className="text-zinc-600">·</span>
+                            <span className="tabular-nums text-zinc-500">
+                              {sessionCount > 0 ? `${sessionCount} tren.` : '0 tren.'}
+                            </span>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1">
+                        <div className="flex shrink-0 items-center gap-2">
+                          <div className="flex flex-col items-end">
+                            <ExerciseSparkline values={summary?.sparkline ?? []} />
+                            <span
+                              className={`font-mono text-[10px] font-bold leading-none tabular-nums ${
+                                sessionCount > 0 ? 'text-white' : 'text-zinc-500'
+                              }`}
+                            >
+                              {lastReadout}
+                            </span>
+                          </div>
+
                           <Button
                             size="icon"
                             variant="ghost"
-                            aria-label={`Napredak ${ex.name}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onOpenProgress(ex);
-                            }}
-                          >
-                            <TrendingUp className="h-4 w-4 text-[#D4FF00]" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
+                            className="h-9 w-9 shrink-0"
                             aria-label={`Uredi ${ex.name}`}
                             onClick={(e) => {
                               e.stopPropagation();
+                              blurActiveElement();
                               openEditExercise(ex);
                             }}
                           >
                             <Edit3 className="h-4 w-4" />
                           </Button>
                         </div>
-                      </div>
-
-                      <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-white/[0.1] bg-black px-3 py-2 text-xs text-zinc-300">
-                        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D4FF00]" />
-                        <span>{ex.breathingCue}</span>
                       </div>
                     </CardContent>
                   </Card>
@@ -580,7 +787,7 @@ export function ExercisesView({
                 : 'Novi predložak'}
             </DialogTitle>
             <DialogDescription>
-              Dodaj, ukloni ili promijeni redoslijed vježbi.
+              Dodaj, ukloni ili drži prst na vježbi za promjenu redoslijeda.
             </DialogDescription>
           </DialogHeader>
 
@@ -606,126 +813,44 @@ export function ExercisesView({
               </div>
 
               <div className="space-y-2">
-                {tplItems.map((item, idx) => {
-                  const ex = exerciseMap.get(item.exerciseId);
-                  return (
-                    <div
-                      key={idx}
-                      className="space-y-2 rounded-2xl border border-white/[0.08] bg-zinc-950/80 p-3"
-                    >
-                      <div className="flex items-center gap-2">
-                        <select
-                          aria-label="Odaberi vježbu"
-                          value={item.exerciseId}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setTplItems((prev) =>
-                              prev.map((it, i) =>
-                                i === idx ? { ...it, exerciseId: val } : it
-                              )
-                            );
-                          }}
-                          className="min-h-[40px] flex-1 rounded-xl border border-white/[0.1] bg-zinc-900 px-2.5 text-base text-zinc-100"
-                        >
-                          {exercises.map((opt) => (
-                            <option key={opt.id} value={opt.id}>
-                              {opt.name}
-                            </option>
-                          ))}
-                        </select>
-
-                        <button
-                          type="button"
-                          aria-label="Pomakni gore"
-                          onClick={() => moveItem(idx, -1)}
-                          disabled={idx === 0}
-                          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-zinc-900 text-zinc-300 disabled:opacity-30"
-                        >
-                          <ArrowUp className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Pomakni dolje"
-                          onClick={() => moveItem(idx, 1)}
-                          disabled={idx === tplItems.length - 1}
-                          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-zinc-900 text-zinc-300 disabled:opacity-30"
-                        >
-                          <ArrowDown className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Ukloni vježbu"
-                          onClick={() =>
-                            setTplItems((prev) => prev.filter((_, i) => i !== idx))
-                          }
-                          className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-900/50 bg-red-950/30 text-red-400"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2 text-xs">
-                        <div>
-                          <span className="text-zinc-400">Serije</span>
-                          <input
-                            type="number"
-                            min={1}
-                            max={10}
-                            value={item.targetSets}
-                            onChange={(e) => {
-                              const v = Math.max(1, Number(e.target.value) || 1);
-                              setTplItems((prev) =>
-                                prev.map((it, i) =>
-                                  i === idx ? { ...it, targetSets: v } : it
-                                )
-                              );
-                            }}
-                            className="mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-zinc-900 px-2 text-center text-base tabular-nums text-zinc-100"
-                          />
-                        </div>
-                        <div>
-                          <span className="text-zinc-400">
-                            Cilj ({ex?.trackingMode === 'seconds' ? 'sek.' : 'pon.'})
-                          </span>
-                          <input
-                            type="number"
-                            min={1}
-                            max={300}
-                            value={item.targetValue}
-                            onChange={(e) => {
-                              const v = Math.max(1, Number(e.target.value) || 1);
-                              setTplItems((prev) =>
-                                prev.map((it, i) =>
-                                  i === idx ? { ...it, targetValue: v } : it
-                                )
-                              );
-                            }}
-                            className="mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-zinc-900 px-2 text-center text-base tabular-nums text-zinc-100"
-                          />
-                        </div>
-                        <div>
-                          <span className="text-zinc-400">Odmor (s)</span>
-                          <input
-                            type="number"
-                            min={15}
-                            max={300}
-                            step={15}
-                            value={item.restSeconds}
-                            onChange={(e) => {
-                              const v = Math.max(15, Number(e.target.value) || 60);
-                              setTplItems((prev) =>
-                                prev.map((it, i) =>
-                                  i === idx ? { ...it, restSeconds: v } : it
-                                )
-                              );
-                            }}
-                            className="mt-1 h-10 w-full rounded-xl border border-white/[0.1] bg-zinc-900 px-2 text-center text-base tabular-nums text-zinc-100"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragStart={() => {
+                    if (
+                      typeof navigator !== 'undefined' &&
+                      typeof navigator.vibrate === 'function'
+                    ) {
+                      navigator.vibrate(20);
+                    }
+                  }}
+                  onDragEnd={handleReorderTemplateItems}
+                >
+                  <SortableContext
+                    items={tplItems.map((it) => it.uid)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {tplItems.map((item, idx) => (
+                      <SortableTemplateItemRow
+                        key={item.uid}
+                        item={item}
+                        index={idx}
+                        exercises={exercises}
+                        selectedExercise={exerciseMap.get(item.exerciseId)}
+                        onUpdate={(patch) =>
+                          setTplItems((prev) =>
+                            prev.map((it) =>
+                              it.uid === item.uid ? { ...it, ...patch } : it
+                            )
+                          )
+                        }
+                        onRemove={() =>
+                          setTplItems((prev) => prev.filter((it) => it.uid !== item.uid))
+                        }
+                      />
+                    ))}
+                  </SortableContext>
+                </DndContext>
               </div>
             </div>
 
@@ -829,7 +954,12 @@ export function ExercisesView({
                     setEditingEx({
                       ...editingEx,
                       equipmentType: eqType,
-                      loadStep: eqType === 'bodyweight' ? 0 : 5,
+                      loadStep:
+                        eqType === 'bodyweight'
+                          ? 0
+                          : editingEx.loadStep > 0
+                            ? editingEx.loadStep
+                            : 5,
                       defaultLoad:
                         eqType === 'bodyweight' ? null : (editingEx.defaultLoad ?? 20),
                     });
@@ -848,7 +978,13 @@ export function ExercisesView({
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="ex-default-load">
-                      Početna kilaža ({editingEx.equipmentType === 'dumbbell' ? 'kg/ruka' : 'kg'})
+                      Početna kilaža (
+                      {editingEx.equipmentType === 'dumbbell'
+                        ? isBilateralSimultaneousExercise(editingEx)
+                          ? 'kg • obje ruke'
+                          : 'kg/ruka'
+                        : 'kg'}
+                      )
                     </Label>
                     <Input
                       id="ex-default-load"

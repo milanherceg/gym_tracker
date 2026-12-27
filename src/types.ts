@@ -88,7 +88,16 @@ export interface PreCheckData {
   morningWeightKg: number | null;
 }
 
+export interface RecalledSet {
+  setNumber: number;
+  loadValue: number | null;
+  value: number;
+}
+
+export type LastExercisePerformanceMap = Record<string, RecalledSet[]>;
+
 export interface ActiveWorkoutExerciseState {
+  id: string;
   exerciseId: string;
   restSeconds: number;
   sets: WorkoutSetLog[];
@@ -99,6 +108,11 @@ export interface ActiveWorkoutDraft {
   templateName: string;
   startedAt: string;
   currentIndex: number;
+  activeExerciseItemId?: string;
+  isPaused?: boolean;
+  pausedAt?: number | null;
+  accumulatedPausedMs?: number;
+  pausedRestRemaining?: number | null;
   preCheck?: PreCheckData;
   exercises: ActiveWorkoutExerciseState[];
   symptoms?: Omit<SymptomLog, 'workoutLogId'>[];

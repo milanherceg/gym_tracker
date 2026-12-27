@@ -14,10 +14,17 @@ import {
   workoutSets,
 } from '@/db';
 import { SEED_EXERCISES, SEED_TEMPLATES } from '@/db/seed';
+import { getCatalogExerciseSummaries, getExerciseAnalytics } from '@/lib/analytics';
+import type {
+  ExerciseAnalyticsData,
+  ExerciseCatalogSummary,
+} from '@/lib/analytics-shared';
+import { getLastExercisePerformance } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import type {
   BackRoutineLog,
   Exercise,
+  LastExercisePerformanceMap,
   PostCheck,
   StretchLog,
   SymptomLog,
@@ -445,6 +452,27 @@ export async function saveBackRoutineLogAction(
     completedAt: inserted.completedAt.toISOString(),
     durationSeconds: inserted.durationSeconds,
   };
+}
+
+export async function getLastExercisePerformanceAction(
+  exerciseIds: string[]
+): Promise<LastExercisePerformanceMap> {
+  const userId = await requireUserId();
+  return getLastExercisePerformance(userId, exerciseIds);
+}
+
+export async function getExerciseAnalyticsAction(
+  exerciseId: string
+): Promise<ExerciseAnalyticsData | null> {
+  const userId = await requireUserId();
+  return getExerciseAnalytics(userId, exerciseId);
+}
+
+export async function getCatalogExerciseSummariesAction(): Promise<
+  Record<string, ExerciseCatalogSummary>
+> {
+  const userId = await requireUserId();
+  return getCatalogExerciseSummaries(userId);
 }
 
 export async function signOutAction(): Promise<void> {

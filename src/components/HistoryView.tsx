@@ -14,7 +14,6 @@ import {
   Settings,
   TrendingUp,
   Upload,
-  Watch,
 } from 'lucide-react';
 import type { BackupPayload } from '@/app/actions';
 import { Badge } from '@/components/ui/badge';
@@ -27,21 +26,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   formatCroatianDate,
   formatDuration,
   formatLoadDisplay,
+  isBilateralSimultaneousExercise,
   TRACKING_UNIT_LABELS,
 } from '@/labels';
+import type { ExerciseCatalogSummary } from '@/lib/analytics-shared';
 import { getLocalDateKey, getWeeklyWorkoutCount } from '@/lib/progress';
-import {
-  DEFAULT_WATCH_SHORTCUT_NAME,
-  getWatchShortcutName,
-  setWatchShortcutName,
-  triggerAppleWatchTimer,
-} from '@/lib/watch-shortcut';
+import { blurActiveElement } from '@/lib/utils';
 import type {
   BackRoutineLog,
   Exercise,
@@ -56,6 +50,9 @@ interface HistoryViewProps {
   backRoutineLogs: BackRoutineLog[];
   exercises: Exercise[];
   templates: WorkoutTemplate[];
+  exerciseSummaries: Record<string, ExerciseCatalogSummary>;
+  focusWorkoutId?: string | null;
+  onClearFocusWorkout?: () => void;
   hasPin: boolean;
   onOpenPinSettings: () => void;
   onSignOut: () => void;
@@ -67,6 +64,46 @@ interface HistoryViewProps {
   }>;
 }
 
+function formatSummaryDelta(
+  ex: Exercise,
+  summary: ExerciseCatalogSummary
+): { text: string; tone: 'up' | 'down' | 'flat' } {
+  if (summary.sessionCount < 2) {
+    return { text: '1. put', tone: 'flat' };
+  }
+  const isBodyweight = ex.equipmentType === 'bodyweight';
+  const isTimed = ex.trackingMode === 'seconds';
+  if (isBodyweight) {
+    const cur = isTimed ? summary.lastTotalSeconds : summary.lastTotalReps;
+    const prev = isTimed
+      ? (summary.prevTotalSeconds ?? cur)
+      : (summary.prevTotalReps ?? cur);
+    const diff = cur - prev;
+    const unit = isTimed ? 's' : 'pon.';
+    if (diff > 0) return { text: `+${diff} ${unit}`, tone: 'up' };
+    if (diff < 0) return { text: `${diff} ${unit}`, tone: 'down' };
+    return { text: '=', tone: 'flat' };
+  }
+
+  const curLoad = summary.lastLoad ?? 0;
+  const prevLoad = summary.prevLoad ?? curLoad;
+  const loadDiff = Number((curLoad - prevLoad).toFixed(2));
+  if (loadDiff > 0) {
+    const txt = Number.isInteger(loadDiff) ? String(loadDiff) : loadDiff.toFixed(1);
+    return { text: `+${txt} kg`, tone: 'up' };
+  }
+  if (loadDiff < 0) {
+    const txt = Number.isInteger(loadDiff) ? String(loadDiff) : loadDiff.toFixed(1);
+    return { text: `${txt} kg`, tone: 'down' };
+  }
+  if (!isTimed && summary.prevTotalVolume !== null) {
+    const volDiff = Math.round(summary.lastTotalVolume - summary.prevTotalVolume);
+    if (volDiff > 0) return { text: `+${volDiff} vol.`, tone: 'up' };
+    if (volDiff < 0) return { text: `${volDiff} vol.`, tone: 'down' };
+  }
+  return { text: '=', tone: 'flat' };
+}
+
 const WEEKDAY_LABELS = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
 
 export function HistoryView({
@@ -75,6 +112,9 @@ export function HistoryView({
   backRoutineLogs,
   exercises,
   templates,
+  exerciseSummaries,
+  focusWorkoutId,
+  onClearFocusWorkout,
   hasPin,
   onOpenPinSettings,
   onSignOut,
@@ -85,15 +125,10 @@ export function HistoryView({
     workoutLogs[0]?.id ?? null
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [watchName, setWatchName] = useState(DEFAULT_WATCH_SHORTCUT_NAME);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
-
-  useEffect(() => {
-    setWatchName(getWatchShortcutName());
-  }, []);
 
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date();
@@ -104,6 +139,37 @@ export function HistoryView({
     () => new Map(exercises.map((e) => [e.id, e])),
     [exercises]
   );
+
+  const trackedQuickExercises = useMemo(() => {
+    return exercises
+      .map((ex) => ({ exercise: ex, summary: exerciseSummaries[ex.id] }))
+      .filter(
+        (entry): entry is { exercise: Exercise; summary: ExerciseCatalogSummary } =>
+          Boolean(entry.summary && entry.summary.sessionCount > 0)
+      )
+      .sort((a, b) => {
+        if (b.summary.sessionCount !== a.summary.sessionCount) {
+          return b.summary.sessionCount - a.summary.sessionCount;
+        }
+        const aTime = a.summary.lastDate ? new Date(a.summary.lastDate).getTime() : 0;
+        const bTime = b.summary.lastDate ? new Date(b.summary.lastDate).getTime() : 0;
+        return bTime - aTime;
+      })
+      .slice(0, 6);
+  }, [exercises, exerciseSummaries]);
+
+  useEffect(() => {
+    if (!focusWorkoutId) return;
+    setExpandedId(focusWorkoutId);
+    const rafId = window.requestAnimationFrame(() => {
+      cardRefs.current[focusWorkoutId]?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    });
+    onClearFocusWorkout?.();
+    return () => window.cancelAnimationFrame(rafId);
+  }, [focusWorkoutId, onClearFocusWorkout]);
 
   const stretchDateKeys = useMemo(
     () => new Set(stretchLogs.map((s) => getLocalDateKey(s.completedAt))),
@@ -256,13 +322,8 @@ export function HistoryView({
     }
   }
 
-  function handleSaveWatchShortcut(nextName: string) {
-    setWatchName(nextName);
-    setWatchShortcutName(nextName);
-  }
-
   return (
-    <div className="space-y-5 pb-32">
+    <div className="space-y-5 pb-6">
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-1">
           <h2 className="font-display text-4xl font-extrabold uppercase tracking-tight text-white">
@@ -389,6 +450,69 @@ export function HistoryView({
         </CardContent>
       </Card>
 
+      {/* Quick-Access Exercise Analytics ("Praćenje vježbi") */}
+      {trackedQuickExercises.length > 0 && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-0.5">
+            <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+              Praćenje vježbi
+            </h3>
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500">
+              Top {trackedQuickExercises.length}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            {trackedQuickExercises.map(({ exercise: ex, summary }) => {
+              const isBodyweight = ex.equipmentType === 'bodyweight';
+              const isTimed = ex.trackingMode === 'seconds';
+              const delta = formatSummaryDelta(ex, summary);
+              const load = formatLoadDisplay(ex.equipmentType, summary.lastLoad, {
+                bilateral: isBilateralSimultaneousExercise(ex),
+              });
+              const readout = isBodyweight
+                ? `${isTimed ? summary.lastTotalSeconds : summary.lastTotalReps} ${TRACKING_UNIT_LABELS[ex.trackingMode]}`
+                : `${load.primary}${summary.lastReps !== null ? ` × ${summary.lastReps}` : ''}`;
+
+              return (
+                <button
+                  key={ex.id}
+                  type="button"
+                  onClick={() => {
+                    blurActiveElement();
+                    onOpenProgress(ex);
+                  }}
+                  className="flex min-w-0 flex-col justify-between gap-2 rounded-xl border border-white/[0.12] bg-[#0C0C0E] p-3 text-left transition-colors hover:border-white/25 active:scale-[0.98]"
+                >
+                  <div className="flex w-full items-start justify-between gap-1.5">
+                    <span className="line-clamp-2 text-xs font-semibold leading-snug text-white">
+                      {ex.name}
+                    </span>
+                    <TrendingUp className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D4FF00]" />
+                  </div>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="truncate font-mono text-[11px] font-bold tabular-nums text-zinc-200">
+                      {readout}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded px-1 py-0.5 font-mono text-[9px] font-bold leading-none tabular-nums ${
+                        delta.tone === 'up'
+                          ? 'bg-[#D4FF00]/15 text-[#D4FF00]'
+                          : delta.tone === 'down'
+                            ? 'bg-red-500/15 text-red-300'
+                            : 'bg-white/[0.08] text-zinc-400'
+                      }`}
+                    >
+                      {delta.text}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Workout Logs List */}
       <div className="space-y-3">
         {workoutLogs.length === 0 && standaloneRoutineLogs.length === 0 ? (
@@ -471,26 +595,32 @@ export function HistoryView({
                               key={exId}
                               className="rounded-2xl border border-white/[0.06] bg-zinc-900/60 p-3"
                             >
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="font-semibold text-zinc-100">
-                                  {ex?.name ?? exId}
-                                </p>
-                                {ex && (
-                                  <button
-                                    type="button"
-                                    aria-label={`Napredak: ${ex.name}`}
-                                    onClick={() => onOpenProgress(ex)}
-                                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-black text-[#D4FF00] hover:border-[#D4FF00]/40"
-                                  >
+                              {ex ? (
+                                <button
+                                  type="button"
+                                  aria-label={`Napredak: ${ex.name}`}
+                                  onClick={() => {
+                                    blurActiveElement();
+                                    onOpenProgress(ex);
+                                  }}
+                                  className="flex w-full items-center justify-between gap-2 text-left transition-colors hover:text-[#D4FF00]"
+                                >
+                                  <span className="truncate font-semibold text-zinc-100">
+                                    {ex.name}
+                                  </span>
+                                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-black text-[#D4FF00]">
                                     <TrendingUp className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
-                              </div>
+                                  </span>
+                                </button>
+                              ) : (
+                                <p className="font-semibold text-zinc-100">{exId}</p>
+                              )}
                               <div className="mt-1.5 flex flex-wrap gap-1.5">
                                 {sets.map((s, idx) => {
                                   const load = formatLoadDisplay(
                                     s.equipmentType,
-                                    s.loadValue
+                                    s.loadValue,
+                                    { bilateral: isBilateralSimultaneousExercise(ex) }
                                   );
                                   const unit = TRACKING_UNIT_LABELS[s.trackingMode];
                                   return (
@@ -565,38 +695,11 @@ export function HistoryView({
               Postavke
             </DialogTitle>
             <DialogDescription>
-              Apple Watch prečac, PIN zaključavanje, backup i odjava.
+              PIN zaključavanje, sigurnosna kopija i odjava.
             </DialogDescription>
           </DialogHeader>
 
           <div className="mt-5 space-y-4">
-            {/* Apple Watch Shortcut Settings */}
-            <div className="space-y-2.5 rounded-xl border border-white/[0.12] bg-black p-4">
-              <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-white">
-                <Watch className="h-4 w-4 text-[#D4FF00]" />
-                Apple Watch prečac
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="watch-shortcut-name">Naziv prečaca (Shortcuts)</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="watch-shortcut-name"
-                    value={watchName}
-                    onChange={(e) => handleSaveWatchShortcut(e.target.value)}
-                    placeholder={DEFAULT_WATCH_SHORTCUT_NAME}
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => triggerAppleWatchTimer(60, watchName)}
-                    className="shrink-0"
-                  >
-                    Test
-                  </Button>
-                </div>
-              </div>
-            </div>
-
             {/* PIN Settings */}
             <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.12] bg-black p-4">
               <div className="flex items-center gap-2.5">

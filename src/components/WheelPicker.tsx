@@ -4,18 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EquipmentType } from '@/types';
 
 const ITEM_WIDTH = 64;
-const MIN_VALUE = 5;
-const MAX_VALUE = 150;
-const STEP = 5;
-
-const BASE_VALUES: number[] = Array.from(
-  { length: (MAX_VALUE - MIN_VALUE) / STEP + 1 },
-  (_, idx) => MIN_VALUE + idx * STEP
-);
 
 interface WheelPickerProps {
   equipmentType: EquipmentType;
   value: number | null;
+  step?: number;
+  defaultValue?: number | null;
+  unitHint?: string;
   onChange: (next: number) => void;
 }
 
@@ -27,13 +22,41 @@ function formatNumber(val: number): string {
   return Number.isInteger(val) ? String(val) : String(Number(val.toFixed(2)));
 }
 
-export function WheelPicker({ equipmentType, value, onChange }: WheelPickerProps) {
-  const effectiveValue = value !== null && value > 0 ? value : 20;
+export function WheelPicker({
+  equipmentType,
+  value,
+  step,
+  defaultValue,
+  unitHint,
+  onChange,
+}: WheelPickerProps) {
+  const effectiveValue =
+    value !== null && value > 0
+      ? value
+      : defaultValue !== null && defaultValue !== undefined && defaultValue > 0
+        ? defaultValue
+        : 20;
+
+  const resolvedStep = step !== undefined && step > 0 ? step : 5;
 
   const options = useMemo(() => {
-    if (BASE_VALUES.includes(effectiveValue)) return BASE_VALUES;
-    return [...BASE_VALUES, effectiveValue].sort((a, b) => a - b);
-  }, [effectiveValue]);
+    const minVal = resolvedStep < 5 ? resolvedStep : 5;
+    const maxVal =
+      resolvedStep <= 1
+        ? Math.max(60, Math.ceil(effectiveValue + 15))
+        : resolvedStep <= 2.5
+          ? Math.max(100, Math.ceil(effectiveValue + 25))
+          : Math.max(150, Math.ceil(effectiveValue / resolvedStep) * resolvedStep + resolvedStep * 4);
+
+    const count = Math.floor((maxVal - minVal) / resolvedStep + 1e-6) + 1;
+    const base: number[] = Array.from({ length: count }, (_, idx) =>
+      Number((minVal + idx * resolvedStep).toFixed(2))
+    );
+
+    const exists = base.some((opt) => Math.abs(opt - effectiveValue) < 0.001);
+    if (exists) return base;
+    return [...base, Number(effectiveValue.toFixed(2))].sort((a, b) => a - b);
+  }, [resolvedStep, effectiveValue]);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -50,34 +73,40 @@ export function WheelPicker({ equipmentType, value, onChange }: WheelPickerProps
 
   const activeIndex = Math.max(
     0,
-    options.findIndex((opt) => opt === effectiveValue)
+    options.findIndex((opt) => Math.abs(opt - effectiveValue) < 0.001)
   );
 
   const [visualIndex, setVisualIndex] = useState(activeIndex);
   const [editing, setEditing] = useState(false);
   const [draftText, setDraftText] = useState('');
 
-  const unitLabel = equipmentType === 'dumbbell' ? 'kg po ruci' : 'kg';
+  const unitLabel = unitHint ?? (equipmentType === 'dumbbell' ? 'kg po ruci' : 'kg');
 
   useEffect(() => {
     setVisualIndex(activeIndex);
   }, [activeIndex]);
 
-  // Sync scroll position when effectiveValue changes externally or after mount/edit
+  // Sync scroll position when effectiveValue or options change externally or after mount/edit
   useEffect(() => {
     if (editing) return;
     const container = scrollRef.current;
     if (!container) return;
     const targetLeft = activeIndex * ITEM_WIDTH;
-    if (Math.abs(container.scrollLeft - targetLeft) < 2) return;
-
-    ignoreScrollRef.current = true;
-    container.scrollLeft = targetLeft;
-    if (ignoreTimerRef.current) window.clearTimeout(ignoreTimerRef.current);
-    ignoreTimerRef.current = window.setTimeout(() => {
-      ignoreScrollRef.current = false;
-    }, 120);
-  }, [activeIndex, editing]);
+    const applyScroll = () => {
+      if (Math.abs(container.scrollLeft - targetLeft) < 2) return;
+      ignoreScrollRef.current = true;
+      container.scrollLeft = targetLeft;
+      if (ignoreTimerRef.current) window.clearTimeout(ignoreTimerRef.current);
+      ignoreTimerRef.current = window.setTimeout(() => {
+        ignoreScrollRef.current = false;
+      }, 120);
+    };
+    applyScroll();
+    const rafId = window.requestAnimationFrame(applyScroll);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [activeIndex, editing, options]);
 
   // Native scrollsnapchange listener when supported
   useEffect(() => {

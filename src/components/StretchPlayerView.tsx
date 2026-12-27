@@ -258,176 +258,101 @@ export function StretchPlayerView({
   const isFirstStep = !transition && stretchIndex === 0 && side !== 'right';
 
   return (
-    <div className="flex min-h-dvh flex-col bg-black">
-      {/* Minimal Fixed Safe-Area Header (NO finish button here) */}
-      <header
-        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-white/[0.12] bg-black/95 px-4 pb-3 backdrop-blur-xl"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}
-      >
-        <div className="mb-2.5 flex gap-1" aria-hidden="true">
-          {STRETCH_ROUTINE.map((item, idx) => {
-            const done = completed || idx < stretchIndex;
-            const current = !completed && idx === stretchIndex;
-            return (
-              <span
-                key={item.id}
-                className={`h-1 flex-1 rounded-[1px] transition-colors ${
-                  done
-                    ? 'bg-[#D4FF00] volt-segment-glow'
-                    : current
-                      ? 'bg-white'
-                      : 'bg-white/[0.12]'
-                }`}
-              />
-            );
-          })}
-        </div>
+    <div className="fixed inset-0 z-20 flex justify-center overflow-hidden bg-black">
+      <div className="flex h-full w-full max-w-md flex-col overflow-hidden bg-black">
+        {/* Safe-Area Header */}
+        <header
+          className="shrink-0 border-b border-white/[0.12] bg-black/95 px-4 pb-2.5 backdrop-blur-xl"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 8px)' }}
+        >
+          <div className="mb-2 flex gap-1" aria-hidden="true">
+            {STRETCH_ROUTINE.map((item, idx) => {
+              const done = completed || idx < stretchIndex;
+              const current = !completed && idx === stretchIndex;
+              return (
+                <span
+                  key={item.id}
+                  className={`h-1 flex-1 rounded-[1px] transition-colors ${
+                    done
+                      ? 'bg-[#D4FF00] volt-segment-glow'
+                      : current
+                        ? 'bg-white'
+                        : 'bg-white/[0.12]'
+                  }`}
+                />
+              );
+            })}
+          </div>
 
-        <div className="flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <Wind className="h-4.5 w-4.5 text-[#D4FF00]" />
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#D4FF00]">
-              Istezanje
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <Wind className="h-4.5 w-4.5 text-[#D4FF00]" />
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#D4FF00]">
+                Istezanje
+              </p>
+            </div>
+            <p className="font-mono text-xs font-bold tabular-nums tracking-[0.12em] text-white">
+              {completed
+                ? 'GOTOVO'
+                : `${String(stretchIndex + 1).padStart(2, '0')} / ${String(totalStretches).padStart(2, '0')}`}
             </p>
           </div>
-          <p className="font-mono text-xs font-bold tabular-nums tracking-[0.12em] text-white">
-            {completed
-              ? 'GOTOVO'
-              : `${String(stretchIndex + 1).padStart(2, '0')} / ${String(totalStretches).padStart(2, '0')}`}
-          </p>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Centered Display */}
-      <main
-        className="flex flex-1 flex-col justify-between px-5"
-        style={{
-          paddingTop: 'calc(env(safe-area-inset-top) + 84px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)',
-        }}
-      >
-        {completed ? (
-          <div className="my-auto flex flex-col items-center space-y-6 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-[#D4FF00]/45 bg-[#D4FF00]/10 volt-segment-glow">
-              <CheckCircle2 className="h-10 w-10 text-[#D4FF00]" />
-            </div>
+        {/* Main Centered Display */}
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          <div className="flex min-h-full flex-col items-center justify-center">
+            {completed ? (
+              <div className="flex flex-col items-center space-y-6 text-center">
+                <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-[#D4FF00]/45 bg-[#D4FF00]/10 volt-segment-glow">
+                  <CheckCircle2 className="h-10 w-10 text-[#D4FF00]" />
+                </div>
 
-            <div className="space-y-2">
-              <h2 className="font-display text-4xl font-extrabold uppercase tracking-tight text-white">
-                Istezanje završeno ✓
-              </h2>
-              <p className="text-sm text-zinc-400">
-                Kukovi, stražnja loža i donja leđa su rasterećeni.
-              </p>
-              <p className="font-mono text-xs font-bold uppercase tracking-[0.12em] tabular-nums text-[#D4FF00]">
-                Trajanje {formatDuration(savedDuration)} ·{' '}
-                {saving ? 'Spremanje...' : 'Spremljeno'}
-              </p>
-            </div>
+                <div className="space-y-2">
+                  <h2 className="font-display text-4xl font-extrabold uppercase tracking-tight text-white">
+                    Istezanje završeno ✓
+                  </h2>
+                  <p className="text-sm text-zinc-400">
+                    Kukovi, stražnja loža i donja leđa su rasterećeni.
+                  </p>
+                  <p className="font-mono text-xs font-bold uppercase tracking-[0.12em] tabular-nums text-[#D4FF00]">
+                    Trajanje {formatDuration(savedDuration)} ·{' '}
+                    {saving ? 'Spremanje...' : 'Spremljeno'}
+                  </p>
+                </div>
 
-            <Button
-              size="lg"
-              className="w-full max-w-xs"
-              disabled={saving}
-              onClick={() => {
-                blurActiveElement();
-                onExit();
-              }}
-            >
-              Povratak na Danas
-            </Button>
-          </div>
-        ) : transition ? (
-          <div className="my-auto flex flex-col items-center space-y-6 text-center">
-            <span className="inline-flex items-center rounded-md border border-[#D4FF00]/45 bg-[#D4FF00]/12 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#D4FF00]">
-              Priprema
-            </span>
-
-            <div className="space-y-2">
-              <h2 className="font-display text-3xl font-extrabold uppercase tracking-tight tabular-nums text-white">
-                {transition.kind === 'side'
-                  ? `Promijeni stranu — ${displaySeconds} s`
-                  : `Sljedeći položaj — ${displaySeconds} s`}
-              </h2>
-              <p className="text-sm text-zinc-400">
-                {transition.kind === 'side'
-                  ? `Pripremi se za: ${getSideLabel(transition.nextSide)}`
-                  : `Sljedeće: ${STRETCH_ROUTINE[transition.nextIndex].name}`}
-              </p>
-            </div>
-
-            <div className="relative flex h-44 w-44 items-center justify-center">
-              <svg className="h-full w-full -rotate-90" viewBox="0 0 180 180">
-                <circle
-                  cx="90"
-                  cy="90"
-                  r={CIRCLE_RADIUS}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="6"
-                  className="text-white/[0.1]"
-                />
-                <circle
-                  cx="90"
-                  cy="90"
-                  r={CIRCLE_RADIUS}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="6"
-                  strokeLinecap="butt"
-                  strokeDasharray={CIRCLE_CIRCUMFERENCE}
-                  strokeDashoffset={strokeDashoffset}
-                  className="text-[#D4FF00] transition-[stroke-dashoffset] duration-100 ease-linear"
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-mono text-5xl font-bold tabular-nums text-white">
-                  {displaySeconds}
-                </span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
-                  sek
-                </span>
+                <Button
+                  size="lg"
+                  className="w-full max-w-xs"
+                  disabled={saving}
+                  onClick={() => {
+                    blurActiveElement();
+                    onExit();
+                  }}
+                >
+                  Povratak na Danas
+                </Button>
               </div>
-            </div>
+            ) : transition ? (
+              <div className="flex flex-col items-center space-y-6 text-center">
+                <span className="inline-flex items-center rounded-md border border-[#D4FF00]/45 bg-[#D4FF00]/12 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#D4FF00]">
+                  Priprema
+                </span>
 
-            <div className="w-full max-w-xs space-y-2">
-              <Button
-                size="lg"
-                variant="secondary"
-                className="w-full"
-                onClick={() => {
-                  blurActiveElement();
-                  applyStepImmediate(transition.nextIndex, transition.nextSide);
-                }}
-              >
-                <FastForward className="h-4 w-4" />
-                Preskoči pauzu
-              </Button>
-              <Button
-                variant="ghost"
-                className="w-full font-mono text-xs uppercase text-zinc-400 hover:text-white"
-                onClick={() => {
-                  blurActiveElement();
-                  onExit();
-                }}
-              >
-                Završi
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-col items-center space-y-4 pt-2 text-center">
-              <span className="inline-flex items-center rounded-md border border-[#D4FF00]/40 bg-[#D4FF00]/12 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#D4FF00]">
-                {getSideLabel(side)}
-              </span>
+                <div className="space-y-2">
+                  <h2 className="font-display text-3xl font-extrabold uppercase tracking-tight tabular-nums text-white">
+                    {transition.kind === 'side'
+                      ? `Promijeni stranu — ${displaySeconds} s`
+                      : `Sljedeći položaj — ${displaySeconds} s`}
+                  </h2>
+                  <p className="text-sm text-zinc-400">
+                    {transition.kind === 'side'
+                      ? `Pripremi se za: ${getSideLabel(transition.nextSide)}`
+                      : `Sljedeće: ${STRETCH_ROUTINE[transition.nextIndex].name}`}
+                  </p>
+                </div>
 
-              <h2 className="max-w-sm font-display text-3xl font-extrabold uppercase leading-tight tracking-tight text-white">
-                {currentStretch.name}
-              </h2>
-
-              {currentStretch.mode === 'timed' ? (
-                <div className="relative flex h-44 w-44 items-center justify-center py-2">
+                <div className="relative flex h-44 w-44 items-center justify-center">
                   <svg className="h-full w-full -rotate-90" viewBox="0 0 180 180">
                     <circle
                       cx="90"
@@ -452,123 +377,203 @@ export function StretchPlayerView({
                     />
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="font-mono text-6xl font-bold leading-none tabular-nums text-white">
+                    <span className="font-mono text-5xl font-bold tabular-nums text-white">
                       {displaySeconds}
                     </span>
-                    <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
-                      {isPaused ? 'Pauzirano' : 'sek'}
+                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
+                      sek
                     </span>
                   </div>
                 </div>
-              ) : (
-                <div className="w-full max-w-sm rounded-xl border border-[#D4FF00]/40 bg-[#0C0C0E] px-5 py-6">
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#D4FF00]">
-                    Kontrolirani pokret
-                  </p>
-                  <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-white">
-                    {currentStretch.targetReps ?? 8} sporih pon.
-                  </p>
-                </div>
-              )}
+              </div>
+            ) : (
+              <div className="flex w-full flex-col items-center space-y-4 text-center">
+                <span className="inline-flex items-center rounded-md border border-[#D4FF00]/40 bg-[#D4FF00]/12 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#D4FF00]">
+                  {getSideLabel(side)}
+                </span>
 
-              {/* Concise Two-Line Cue Box: Položaj + Disanje */}
-              <div className="w-full max-w-sm space-y-2.5 rounded-xl border border-white/[0.12] bg-[#0C0C0E] p-4 text-left">
-                <div>
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
-                    Položaj
-                  </p>
-                  <p className="mt-0.5 text-sm font-medium leading-snug text-zinc-100">
-                    {currentStretch.postureCue}
-                  </p>
-                </div>
-                <div className="h-px bg-white/[0.1]" />
-                <div>
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#D4FF00]">
-                    Disanje
-                  </p>
-                  <p className="mt-0.5 text-sm font-medium leading-snug text-zinc-100">
-                    {currentStretch.breathingCue}
-                  </p>
+                <h2 className="max-w-sm font-display text-3xl font-extrabold uppercase leading-tight tracking-tight text-white">
+                  {currentStretch.name}
+                </h2>
+
+                {currentStretch.mode === 'timed' ? (
+                  <div className="relative flex h-44 w-44 items-center justify-center py-2">
+                    <svg className="h-full w-full -rotate-90" viewBox="0 0 180 180">
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r={CIRCLE_RADIUS}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="6"
+                        className="text-white/[0.1]"
+                      />
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r={CIRCLE_RADIUS}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="6"
+                        strokeLinecap="butt"
+                        strokeDasharray={CIRCLE_CIRCUMFERENCE}
+                        strokeDashoffset={strokeDashoffset}
+                        className="text-[#D4FF00] transition-[stroke-dashoffset] duration-100 ease-linear"
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="font-mono text-6xl font-bold leading-none tabular-nums text-white">
+                        {displaySeconds}
+                      </span>
+                      <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
+                        {isPaused ? 'Pauzirano' : 'sek'}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="w-full max-w-sm rounded-xl border border-[#D4FF00]/40 bg-[#0C0C0E] px-5 py-6">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#D4FF00]">
+                      Kontrolirani pokret
+                    </p>
+                    <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-white">
+                      {currentStretch.targetReps ?? 8} sporih pon.
+                    </p>
+                  </div>
+                )}
+
+                {/* Concise Two-Line Cue Box: Položaj + Disanje */}
+                <div className="w-full max-w-sm space-y-2.5 rounded-xl border border-white/[0.12] bg-[#0C0C0E] p-4 text-left">
+                  <div>
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+                      Položaj
+                    </p>
+                    <p className="mt-0.5 text-sm font-medium leading-snug text-zinc-100">
+                      {currentStretch.postureCue}
+                    </p>
+                  </div>
+                  <div className="h-px bg-white/[0.1]" />
+                  <div>
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#D4FF00]">
+                      Disanje
+                    </p>
+                    <p className="mt-0.5 text-sm font-medium leading-snug text-zinc-100">
+                      {currentStretch.breathingCue}
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
+          </div>
+        </main>
 
-            {/* Bottom Control Bar */}
-            <div className="space-y-2.5 pt-6">
-              {currentStretch.mode === 'timed' ? (
+        {/* Bottom Control Dock */}
+        {!completed && (
+          <div
+            className="w-full shrink-0 border-t border-white/[0.12] bg-black/95 px-4 pt-2.5 backdrop-blur-xl"
+            style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}
+          >
+            {transition ? (
+              <div className="space-y-2">
                 <Button
                   size="lg"
-                  className="w-full"
-                  variant={isPaused ? 'default' : 'secondary'}
-                  onClick={() => {
-                    blurActiveElement();
-                    togglePause();
-                  }}
-                >
-                  {isPaused ? (
-                    <>
-                      <Play className="h-4 w-4 fill-current" />
-                      Nastavi
-                    </>
-                  ) : (
-                    <>
-                      <Pause className="h-4 w-4" />
-                      Pauza
-                    </>
-                  )}
-                </Button>
-              ) : (
-                <Button
-                  size="lg"
+                  variant="secondary"
                   className="w-full"
                   onClick={() => {
                     blurActiveElement();
-                    advanceAfterActiveStep(true);
+                    applyStepImmediate(transition.nextIndex, transition.nextSide);
                   }}
                 >
-                  {side === 'left' ? 'Gotovo — Desna strana' : 'Sljedeći položaj'}
-                </Button>
-              )}
-
-              <div className="grid grid-cols-3 gap-2">
-                <Button
-                  variant="outline"
-                  disabled={isFirstStep}
-                  onClick={() => {
-                    blurActiveElement();
-                    handlePrevious();
-                  }}
-                  className="font-mono text-[11px] uppercase"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  Natrag
+                  <FastForward className="h-4 w-4" />
+                  Preskoči pauzu
                 </Button>
                 <Button
-                  variant="outline"
-                  onClick={() => {
-                    blurActiveElement();
-                    handleSkip();
-                  }}
-                  className="font-mono text-[11px] uppercase"
-                >
-                  Preskoči
-                  <SkipForward className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="outline"
+                  variant="ghost"
+                  className="w-full font-mono text-xs uppercase text-zinc-400 hover:text-white"
                   onClick={() => {
                     blurActiveElement();
                     onExit();
                   }}
-                  className="border-white/[0.15] font-mono text-[11px] uppercase text-zinc-200 hover:border-[#D4FF00]/50 hover:text-[#D4FF00]"
                 >
                   Završi
                 </Button>
               </div>
-            </div>
-          </>
+            ) : (
+              <div className="space-y-2">
+                {currentStretch.mode === 'timed' ? (
+                  <Button
+                    size="lg"
+                    className="w-full"
+                    variant={isPaused ? 'default' : 'secondary'}
+                    onClick={() => {
+                      blurActiveElement();
+                      togglePause();
+                    }}
+                  >
+                    {isPaused ? (
+                      <>
+                        <Play className="h-4 w-4 fill-current" />
+                        Nastavi
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="h-4 w-4" />
+                        Pauza
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <Button
+                    size="lg"
+                    className="w-full"
+                    onClick={() => {
+                      blurActiveElement();
+                      advanceAfterActiveStep(true);
+                    }}
+                  >
+                    {side === 'left' ? 'Gotovo — Desna strana' : 'Sljedeći položaj'}
+                  </Button>
+                )}
+
+                <div className="grid grid-cols-3 gap-2">
+                  <Button
+                    variant="outline"
+                    disabled={isFirstStep}
+                    onClick={() => {
+                      blurActiveElement();
+                      handlePrevious();
+                    }}
+                    className="font-mono text-[11px] uppercase"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Natrag
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      blurActiveElement();
+                      handleSkip();
+                    }}
+                    className="font-mono text-[11px] uppercase"
+                  >
+                    Preskoči
+                    <SkipForward className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      blurActiveElement();
+                      onExit();
+                    }}
+                    className="border-white/[0.15] font-mono text-[11px] uppercase text-zinc-200 hover:border-[#D4FF00]/50 hover:text-[#D4FF00]"
+                  >
+                    Završi
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

@@ -103,7 +103,7 @@ export function TodayView({
     : null;
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-4 pb-6">
       {/* Compact Editorial Date Label */}
       <div className="pt-1">
         <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">

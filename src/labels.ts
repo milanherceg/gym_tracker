@@ -1,5 +1,6 @@
 import type {
   EquipmentType,
+  Exercise,
   ExerciseStatus,
   MuscleGroup,
   SymptomSeverity,
@@ -7,13 +8,25 @@ import type {
   TrackingMode,
 } from './types';
 
+export const BILATERAL_DUMBBELL_EXERCISE_IDS = new Set<string>(['ex_biceps_curl']);
+
+export function isBilateralSimultaneousExercise(
+  exercise?: Pick<Exercise, 'id' | 'name'> | null
+): boolean {
+  if (!exercise) return false;
+  return (
+    BILATERAL_DUMBBELL_EXERCISE_IDS.has(exercise.id) ||
+    exercise.name.toLowerCase().includes('obje ruke')
+  );
+}
+
 export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
   chest: 'Prsa',
   back: 'Leđa',
   legs: 'Noge',
   shoulders: 'Ramena',
   arms: 'Ruke',
-  core: 'Core',
+  core: 'Trup',
 };
 
 export const MUSCLE_GROUPS: MuscleGroup[] = [
@@ -69,7 +82,8 @@ export const SYMPTOM_SEVERITY_LABELS: Record<SymptomSeverity, string> = {
 
 export function formatLoadDisplay(
   equipmentType: EquipmentType,
-  loadValue: number | null
+  loadValue: number | null,
+  options?: { bilateral?: boolean }
 ): { primary: string; secondary?: string } {
   if (equipmentType === 'bodyweight') {
     return { primary: 'Vlastita težina' };
@@ -80,9 +94,22 @@ export function formatLoadDisplay(
     return { primary: `${formatted} kg` };
   }
   if (equipmentType === 'dumbbell') {
-    return { primary: `${formatted} kg`, secondary: 'po ruci' };
+    return {
+      primary: `${formatted} kg`,
+      secondary: options?.bilateral ? 'obje ruke' : 'po ruci',
+    };
   }
   return { primary: `${formatted} kg` };
+}
+
+export function formatExerciseMetaTags(
+  exercise: Pick<Exercise, 'id' | 'name' | 'muscleGroup' | 'equipmentType'>
+): string {
+  const muscle = MUSCLE_GROUP_LABELS[exercise.muscleGroup];
+  if (isBilateralSimultaneousExercise(exercise)) {
+    return `${muscle} • Obje ruke istovremeno`;
+  }
+  return `${muscle} • ${EQUIPMENT_LABELS[exercise.equipmentType]}`;
 }
 
 export function formatPreviousSetReference(

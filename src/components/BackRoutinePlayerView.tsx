@@ -398,54 +398,50 @@ export function BackRoutinePlayerView({
   const ringStrokeClass = isRest ? 'text-zinc-700' : 'text-[#D4FF00]';
 
   return (
-    <div className="flex min-h-dvh flex-col bg-black">
-      {/* Minimal Fixed Safe-Area Header (NO finish button here) */}
-      <header
-        className="fixed top-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-b border-white/[0.12] bg-black/95 px-4 pb-3 backdrop-blur-xl"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}
-      >
-        <div className="mb-2.5 flex gap-1" aria-hidden="true">
-          {BACK_ROUTINE.map((ex, idx) => {
-            const done = completed || idx < step.exerciseIndex;
-            const current = !completed && idx === step.exerciseIndex;
-            return (
-              <span
-                key={ex.id}
-                className={`h-1 flex-1 rounded-[1px] transition-colors ${
-                  done
-                    ? 'bg-[#D4FF00] volt-segment-glow'
-                    : current
-                      ? 'bg-white'
-                      : 'bg-white/[0.12]'
-                }`}
-              />
-            );
-          })}
-        </div>
+    <div className="fixed inset-0 z-20 flex justify-center overflow-hidden bg-black">
+      <div className="flex h-full w-full max-w-md flex-col overflow-hidden bg-black">
+        {/* Safe-Area Header */}
+        <header
+          className="shrink-0 border-b border-white/[0.12] bg-black/95 px-4 pb-2.5 backdrop-blur-xl"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 8px)' }}
+        >
+          <div className="mb-2 flex gap-1" aria-hidden="true">
+            {BACK_ROUTINE.map((ex, idx) => {
+              const done = completed || idx < step.exerciseIndex;
+              const current = !completed && idx === step.exerciseIndex;
+              return (
+                <span
+                  key={ex.id}
+                  className={`h-1 flex-1 rounded-[1px] transition-colors ${
+                    done
+                      ? 'bg-[#D4FF00] volt-segment-glow'
+                      : current
+                        ? 'bg-white'
+                        : 'bg-white/[0.12]'
+                  }`}
+                />
+              );
+            })}
+          </div>
 
-        <div className="flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <Shield className="h-4.5 w-4.5 shrink-0 text-[#D4FF00]" />
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#D4FF00]">
-              Stabilizacija leđa
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <Shield className="h-4.5 w-4.5 shrink-0 text-[#D4FF00]" />
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#D4FF00]">
+                Stabilizacija leđa
+              </p>
+            </div>
+            <p className="font-mono text-xs font-bold tabular-nums tracking-[0.12em] text-white">
+              {completed
+                ? 'GOTOVO'
+                : `${String(step.exerciseIndex + 1).padStart(2, '0')} / ${String(totalExercises).padStart(2, '0')}`}
             </p>
           </div>
-          <p className="font-mono text-xs font-bold tabular-nums tracking-[0.12em] text-white">
-            {completed
-              ? 'GOTOVO'
-              : `${String(step.exerciseIndex + 1).padStart(2, '0')} / ${String(totalExercises).padStart(2, '0')}`}
-          </p>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Stage */}
-      <main
-        className="flex flex-1 flex-col items-center justify-center px-5"
-        style={{
-          paddingTop: 'calc(env(safe-area-inset-top) + 78px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom) + 132px)',
-        }}
-      >
+        {/* Main Stage */}
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          <div className="flex min-h-full flex-col items-center justify-center">
         {completed ? (
           <div className="flex w-full max-w-sm flex-col items-center space-y-6 text-center">
             <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-[#D4FF00]/45 bg-[#D4FF00]/10 volt-segment-glow">
@@ -580,14 +576,15 @@ export function BackRoutinePlayerView({
             </div>
           </div>
         )}
-      </main>
+          </div>
+        </main>
 
-      {/* Fixed Bottom Action Dock */}
-      {!completed && (
-        <div
-          className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-white/[0.12] bg-black/95 px-4 pt-3 backdrop-blur-xl"
-          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
-        >
+        {/* Bottom Action Dock */}
+        {!completed && (
+          <div
+            className="w-full shrink-0 border-t border-white/[0.12] bg-black/95 px-4 pt-2.5 backdrop-blur-xl"
+            style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}
+          >
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -652,6 +649,7 @@ export function BackRoutinePlayerView({
           </div>
         </div>
       )}
+      </div>
 
       {/* Non-Autofocusing Finish Confirmation Sheet */}
       <Dialog open={finishOpen} onOpenChange={handleFinishOpenChange}>

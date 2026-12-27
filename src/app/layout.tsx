@@ -53,8 +53,8 @@ export default function RootLayout({
       lang="hr"
       className={`${barlowCondensed.variable} ${plusJakartaSans.variable} ${jetBrainsMono.variable} dark`}
     >
-      <body className="min-h-dvh bg-black font-sans text-white antialiased selection:bg-[#D4FF00]/30 selection:text-[#D4FF00]">
-        <div className="mx-auto min-h-dvh max-w-md bg-black shadow-2xl shadow-black/90">
+      <body className="h-full bg-black font-sans text-white antialiased selection:bg-[#D4FF00]/30 selection:text-[#D4FF00]">
+        <div className="mx-auto min-h-full max-w-md bg-black shadow-2xl shadow-black/90">
           {children}
         </div>
       </body>

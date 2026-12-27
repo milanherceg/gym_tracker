@@ -3,7 +3,7 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { blurActiveElement, cn } from '@/lib/utils';
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
@@ -64,6 +64,7 @@ const DialogContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="Zatvori"
+        onClick={() => blurActiveElement()}
         className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.12] bg-black text-zinc-400 transition-transform duration-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4FF00] active:scale-[0.97]"
       >
         <X className="h-4 w-4" />

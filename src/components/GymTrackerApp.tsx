@@ -12,6 +12,7 @@ import {
 import {
   deleteExerciseAction,
   deleteTemplateAction,
+  getLastExercisePerformanceAction,
   importBackupAction,
   saveBackRoutineLogAction,
   saveStretchLogAction,
@@ -24,7 +25,7 @@ import {
 } from '@/app/actions';
 import { ActiveWorkoutView } from '@/components/ActiveWorkoutView';
 import { BackRoutinePlayerView } from '@/components/BackRoutinePlayerView';
-import { ExerciseProgressDialog } from '@/components/ExerciseProgressDialog';
+import { ExerciseAnalyticsSheet } from '@/components/ExerciseAnalyticsSheet';
 import { ExercisesView } from '@/components/ExercisesView';
 import { HistoryView } from '@/components/HistoryView';
 import {
@@ -38,6 +39,10 @@ import { TodayView } from '@/components/TodayView';
 import { WarmupView } from '@/components/WarmupView';
 import { Button } from '@/components/ui/button';
 import { formatDuration } from '@/labels';
+import {
+  buildCatalogSummariesFromLogs,
+  type ExerciseCatalogSummary,
+} from '@/lib/analytics-shared';
 import { getWeeklyWorkoutCount } from '@/lib/progress';
 import { unlockStretchAudio } from '@/lib/stretch-audio';
 import { blurActiveElement } from '@/lib/utils';
@@ -45,6 +50,7 @@ import type {
   ActiveWorkoutDraft,
   BackRoutineLog,
   Exercise,
+  LastExercisePerformanceMap,
   NavTab,
   StretchLog,
   WorkoutLog,
@@ -58,9 +64,37 @@ interface GymTrackerAppProps {
   initialWorkoutLogs: WorkoutLog[];
   initialStretchLogs: StretchLog[];
   initialBackRoutineLogs: BackRoutineLog[];
+  initialLastPerformance: LastExercisePerformanceMap;
+  initialExerciseSummaries: Record<string, ExerciseCatalogSummary>;
 }
 
 const DRAFT_KEY_PREFIX = 'sg_active_workout_v1_';
+
+function normalizeDraft(raw: ActiveWorkoutDraft): ActiveWorkoutDraft {
+  const exercises = raw.exercises.map((ex, idx) => ({
+    ...ex,
+    id: ex.id || `item_${idx}_${ex.exerciseId}`,
+  }));
+  const clampedIdx = Math.max(0, Math.min(exercises.length - 1, raw.currentIndex ?? 0));
+  const hasActiveId =
+    Boolean(raw.activeExerciseItemId) &&
+    exercises.some((ex) => ex.id === raw.activeExerciseItemId);
+  const activeExerciseItemId = hasActiveId
+    ? raw.activeExerciseItemId
+    : exercises[clampedIdx]?.id;
+  const resolvedIndex = exercises.findIndex((ex) => ex.id === activeExerciseItemId);
+
+  return {
+    ...raw,
+    exercises,
+    currentIndex: resolvedIndex >= 0 ? resolvedIndex : clampedIdx,
+    activeExerciseItemId,
+    isPaused: Boolean(raw.isPaused),
+    pausedAt: raw.pausedAt ?? null,
+    accumulatedPausedMs: raw.accumulatedPausedMs ?? 0,
+    pausedRestRemaining: raw.pausedRestRemaining ?? null,
+  };
+}
 
 export function GymTrackerApp({
   userId,
@@ -69,6 +103,8 @@ export function GymTrackerApp({
   initialWorkoutLogs,
   initialStretchLogs,
   initialBackRoutineLogs,
+  initialLastPerformance,
+  initialExerciseSummaries,
 }: GymTrackerAppProps) {
   const [tab, setTab] = useState<NavTab>('today');
   const [exercises, setExercises] = useState<Exercise[]>(initialExercises);
@@ -77,6 +113,8 @@ export function GymTrackerApp({
   const [stretchLogs, setStretchLogs] = useState<StretchLog[]>(initialStretchLogs);
   const [backRoutineLogs, setBackRoutineLogs] =
     useState<BackRoutineLog[]>(initialBackRoutineLogs);
+  const [lastPerformance, setLastPerformance] =
+    useState<LastExercisePerformanceMap>(initialLastPerformance);
 
   useEffect(() => {
     setExercises(initialExercises);
@@ -98,11 +136,23 @@ export function GymTrackerApp({
     setBackRoutineLogs(initialBackRoutineLogs);
   }, [initialBackRoutineLogs]);
 
+  useEffect(() => {
+    setLastPerformance(initialLastPerformance);
+  }, [initialLastPerformance]);
+
   // PIN gate state
   const [storedPin, setPinState] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const [progressExerciseId, setProgressExerciseId] = useState<string | null>(null);
+  const [focusWorkoutId, setFocusWorkoutId] = useState<string | null>(null);
+
+  const exerciseSummaries = useMemo(() => {
+    if (exercises === initialExercises && workoutLogs === initialWorkoutLogs) {
+      return initialExerciseSummaries;
+    }
+    return buildCatalogSummariesFromLogs(exercises, workoutLogs);
+  }, [exercises, workoutLogs, initialExercises, initialWorkoutLogs, initialExerciseSummaries]);
 
   const weeklyCount = useMemo(
     () => getWeeklyWorkoutCount(workoutLogs),
@@ -133,7 +183,7 @@ export function GymTrackerApp({
       if (raw) {
         const parsed = JSON.parse(raw) as ActiveWorkoutDraft;
         if (parsed && Array.isArray(parsed.exercises) && parsed.exercises.length > 0) {
-          setDraft(parsed);
+          setDraft(normalizeDraft(parsed));
         }
       }
     } catch {
@@ -158,52 +208,70 @@ export function GymTrackerApp({
     setWarmupTemplate(template);
   }
 
-  function startMainWorkout(template: WorkoutTemplate) {
+  async function startMainWorkout(template: WorkoutTemplate) {
     const exerciseMap = new Map(exercises.map((e) => [e.id, e]));
+    const exerciseIds = template.items.map((item) => item.exerciseId);
 
-    // Find last completed set per exercise for pre-filling load/value
-    const lastSetByExercise = new Map<string, { loadValue: number | null; value: number }>();
-    for (const log of workoutLogs) {
-      for (const s of log.sets) {
-        if (s.completed && !lastSetByExercise.has(s.exerciseId)) {
-          lastSetByExercise.set(s.exerciseId, {
-            loadValue: s.loadValue,
-            value: s.value,
-          });
-        }
-      }
+    let perfMap: LastExercisePerformanceMap = lastPerformance;
+    try {
+      const fresh = await getLastExercisePerformanceAction(exerciseIds);
+      perfMap = { ...lastPerformance, ...fresh };
+      setLastPerformance(perfMap);
+    } catch {
+      // Fallback to cached initial performance when offline
     }
+
+    const nowTs = Date.now();
+    const newExercises = template.items.map((item, idx) => {
+      const ex = exerciseMap.get(item.exerciseId);
+      const eqType = ex?.equipmentType ?? 'machine';
+      const trackingMode = ex?.trackingMode ?? 'reps';
+      const recalled = perfMap[item.exerciseId];
+      const sessionItemId = `item_${nowTs}_${idx}_${item.exerciseId}`;
+
+      const sets =
+        recalled && recalled.length > 0
+          ? recalled.map((prevSet, i) => ({
+              exerciseId: item.exerciseId,
+              setNumber: i + 1,
+              equipmentType: eqType,
+              trackingMode,
+              loadValue:
+                eqType === 'bodyweight'
+                  ? null
+                  : (prevSet.loadValue ?? ex?.defaultLoad ?? 20),
+              value: prevSet.value,
+              completed: false,
+            }))
+          : Array.from({ length: Math.max(1, item.targetSets) }, (_, i) => ({
+              exerciseId: item.exerciseId,
+              setNumber: i + 1,
+              equipmentType: eqType,
+              trackingMode,
+              loadValue: eqType === 'bodyweight' ? null : (ex?.defaultLoad ?? 20),
+              value: item.targetValue,
+              completed: false,
+            }));
+
+      return {
+        id: sessionItemId,
+        exerciseId: item.exerciseId,
+        restSeconds: item.restSeconds,
+        sets,
+      };
+    });
 
     const newDraft: ActiveWorkoutDraft = {
       templateId: template.id,
       templateName: template.name,
-      startedAt: new Date().toISOString(),
+      startedAt: new Date(nowTs).toISOString(),
       currentIndex: 0,
-      exercises: template.items.map((item) => {
-        const ex = exerciseMap.get(item.exerciseId);
-        const eqType = ex?.equipmentType ?? 'machine';
-        const trackingMode = ex?.trackingMode ?? 'reps';
-        const prev = lastSetByExercise.get(item.exerciseId);
-        const initialLoad =
-          eqType === 'bodyweight'
-            ? null
-            : (prev?.loadValue ?? ex?.defaultLoad ?? 20);
-        const initialValue = prev?.value ?? item.targetValue;
-
-        return {
-          exerciseId: item.exerciseId,
-          restSeconds: item.restSeconds,
-          sets: Array.from({ length: item.targetSets }, (_, i) => ({
-            exerciseId: item.exerciseId,
-            setNumber: i + 1,
-            equipmentType: eqType,
-            trackingMode,
-            loadValue: initialLoad,
-            value: initialValue,
-            completed: false,
-          })),
-        };
-      }),
+      activeExerciseItemId: newExercises[0]?.id,
+      isPaused: false,
+      pausedAt: null,
+      accumulatedPausedMs: 0,
+      pausedRestRemaining: null,
+      exercises: newExercises,
     };
 
     setWarmupTemplate(null);
@@ -213,11 +281,14 @@ export function GymTrackerApp({
 
   async function handleFinishWorkout(note: string) {
     if (!draft) return;
-    const completedAt = new Date().toISOString();
-    const durationSeconds = Math.max(
-      1,
-      Math.floor((Date.now() - new Date(draft.startedAt).getTime()) / 1000)
+    const now = Date.now();
+    const completedAt = new Date(now).toISOString();
+    const effectiveNow = draft.isPaused && draft.pausedAt ? draft.pausedAt : now;
+    const elapsedMs = Math.max(
+      0,
+      effectiveNow - new Date(draft.startedAt).getTime() - (draft.accumulatedPausedMs ?? 0)
     );
+    const durationSeconds = Math.max(1, Math.floor(elapsedMs / 1000));
     const allSets = draft.exercises.flatMap((ex) => ex.sets);
 
     const { id } = await saveWorkoutAction({
@@ -246,6 +317,25 @@ export function GymTrackerApp({
     };
 
     setWorkoutLogs((prev) => [newLog, ...prev]);
+
+    // Update client smart-recall cache immediately for exercises with completed sets
+    setLastPerformance((prev) => {
+      const next: LastExercisePerformanceMap = { ...prev };
+      for (const exState of draft.exercises) {
+        const done = exState.sets
+          .filter((s) => s.completed)
+          .sort((a, b) => a.setNumber - b.setNumber);
+        if (done.length > 0) {
+          next[exState.exerciseId] = done.map((s, idx) => ({
+            setNumber: idx + 1,
+            loadValue: s.equipmentType === 'bodyweight' ? null : s.loadValue,
+            value: s.value,
+          }));
+        }
+      }
+      return next;
+    });
+
     persistDraft(null);
     setInFocusMode(false);
     setCompletedWorkoutSummary({
@@ -315,6 +405,7 @@ export function GymTrackerApp({
         draft={draft}
         exercises={exercises}
         workoutLogs={workoutLogs}
+        lastPerformance={lastPerformance}
         onUpdateDraft={(next) => persistDraft(next)}
         onFinishWorkout={handleFinishWorkout}
         onCancelWorkout={() => {
@@ -328,10 +419,10 @@ export function GymTrackerApp({
   if (completedWorkoutSummary) {
     return (
       <div
-        className="flex min-h-dvh flex-col items-center justify-center bg-black px-5 text-center"
+        className="fixed inset-0 z-20 flex flex-col items-center justify-center overflow-y-auto bg-black px-5 text-center"
         style={{
           paddingTop: 'calc(env(safe-area-inset-top) + 24px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)',
+          paddingBottom: 'max(env(safe-area-inset-bottom), 24px)',
         }}
       >
         <div className="w-full max-w-sm space-y-6">
@@ -388,7 +479,7 @@ export function GymTrackerApp({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-black">
+    <div className="flex min-h-full flex-col bg-black">
       {/* Minimal Swiss Athletic Top Header (NO email anywhere) */}
       <header
         className="fixed top-0 left-1/2 z-40 flex w-full max-w-md -translate-x-1/2 items-center justify-between border-b border-white/[0.12] bg-black/90 px-5 pb-3 backdrop-blur-xl"
@@ -443,8 +534,11 @@ export function GymTrackerApp({
 
       {/* Main Content */}
       <main
-        className="flex-1 px-5"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 68px)' }}
+        className="min-h-full flex-1 px-5"
+        style={{
+          paddingTop: 'calc(env(safe-area-inset-top) + 68px)',
+          paddingBottom: 'calc(max(env(safe-area-inset-bottom), 8px) + 76px)',
+        }}
       >
         {tab === 'today' && (
           <TodayView
@@ -471,6 +565,7 @@ export function GymTrackerApp({
           <ExercisesView
             exercises={exercises}
             templates={templates}
+            exerciseSummaries={exerciseSummaries}
             onStartWorkout={openWarmup}
             onOpenProgress={(ex) => setProgressExerciseId(ex.id)}
             onSaveTemplate={async (tpl) => {
@@ -514,6 +609,9 @@ export function GymTrackerApp({
             backRoutineLogs={backRoutineLogs}
             exercises={exercises}
             templates={templates}
+            exerciseSummaries={exerciseSummaries}
+            focusWorkoutId={focusWorkoutId}
+            onClearFocusWorkout={() => setFocusWorkoutId(null)}
             hasPin={Boolean(storedPin)}
             onOpenPinSettings={() => setPinDialogOpen(true)}
             onSignOut={() => signOutAction()}
@@ -528,10 +626,10 @@ export function GymTrackerApp({
       {/* High-Contrast Docked Bottom Navigation */}
       <nav
         aria-label="Glavna navigacija"
-        className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-white/[0.12] bg-black/90 backdrop-blur-xl"
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 8px)' }}
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-white/[0.12] bg-black/95 backdrop-blur-xl"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}
       >
-        <div className="grid grid-cols-3">
+        <div className="mx-auto grid max-w-md grid-cols-3">
           {[
             { id: 'today' as const, label: 'Danas', icon: CalendarDays },
             { id: 'exercises' as const, label: 'Vježbe', icon: Dumbbell },
@@ -572,10 +670,15 @@ export function GymTrackerApp({
         onSavePin={handleSavePin}
       />
 
-      <ExerciseProgressDialog
+      <ExerciseAnalyticsSheet
         exercise={exercises.find((e) => e.id === progressExerciseId) ?? null}
         workoutLogs={workoutLogs}
         onClose={() => setProgressExerciseId(null)}
+        onSelectWorkout={(workoutId) => {
+          setProgressExerciseId(null);
+          setFocusWorkoutId(workoutId);
+          setTab('history');
+        }}
       />
     </div>
   );

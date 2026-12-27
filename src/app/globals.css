@@ -24,9 +24,20 @@
 
 html,
 body {
-  background-color: var(--background);
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #000000;
   color: var(--foreground);
+  overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.touch-drag-item {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .no-scrollbar {
