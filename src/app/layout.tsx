@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   applicationName: 'Gym',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black',
+    statusBarStyle: 'black-translucent',
     title: 'Gym',
   },
 };

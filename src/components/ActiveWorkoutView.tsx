@@ -802,13 +802,13 @@ export function ActiveWorkoutView({
       <div className="flex h-full w-full max-w-md flex-col overflow-hidden bg-black">
         {/* Ultra-Compact 2-Row Safe-Area Header */}
         <header
-          className="shrink-0 border-b border-white/[0.12] bg-black px-4 pb-2.5"
-          style={{ paddingTop: '12px' }}
+          className="shrink-0 border-b border-white/[0.12] bg-black px-4 pb-3"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
         >
-          {/* Row 1: 01/06 + Live Stopwatch (with inline PAUZIRANO) + [Pause] [List] [Swap?] */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums tracking-[0.12em] text-zinc-400">
+          {/* Row 1: 01/06 + Live Stopwatch (with inline PAUZIRANO) + [Pause] [List] [Analytics] [Swap?] */}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="shrink-0 font-mono text-xs font-bold tabular-nums tracking-[0.12em] text-zinc-400">
                 <span className="text-white">
                   {String(resolvedIndex + 1).padStart(2, '0')}
                 </span>
@@ -845,7 +845,7 @@ export function ActiveWorkoutView({
                 type="button"
                 onClick={isPaused ? handleResumeWorkout : handlePauseWorkout}
                 aria-label={isPaused ? 'Nastavi trening' : 'Pauziraj trening'}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-transform duration-100 active:scale-[0.95] ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-transform duration-100 active:scale-[0.95] ${
                   isPaused
                     ? 'border-[#D4FF00]/60 bg-[#D4FF00]/15 text-[#D4FF00]'
                     : 'border-white/15 bg-[#0C0C0E] text-white hover:border-white/30'
@@ -860,23 +860,23 @@ export function ActiveWorkoutView({
 
               <button
                 type="button"
+                onClick={openListDialog}
+                aria-label="Popis vježbi"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#0C0C0E] text-white transition-transform duration-100 hover:border-white/30 active:scale-[0.95]"
+              >
+                <ListOrdered className="h-4 w-4 text-[#D4FF00]" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   blurActiveElement();
                   setAnalyticsOpen(true);
                 }}
                 aria-label="Napredak vježbe"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#0C0C0E] text-white transition-transform duration-100 hover:border-white/30 active:scale-[0.95]"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#0C0C0E] text-white transition-transform duration-100 hover:border-white/30 active:scale-[0.95]"
               >
                 <TrendingUp className="h-4 w-4 text-[#D4FF00]" />
-              </button>
-
-              <button
-                type="button"
-                onClick={openListDialog}
-                aria-label="Popis vježbi"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#0C0C0E] text-white transition-transform duration-100 hover:border-white/30 active:scale-[0.95]"
-              >
-                <ListOrdered className="h-4 w-4 text-[#D4FF00]" />
               </button>
 
               {substitutes.length > 0 && (
@@ -884,7 +884,7 @@ export function ActiveWorkoutView({
                   type="button"
                   onClick={openSwapDialog}
                   aria-label="Zamijeni vježbu"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#0C0C0E] text-zinc-200 transition-transform duration-100 hover:border-white/30 active:scale-[0.95]"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#0C0C0E] text-zinc-200 transition-transform duration-100 hover:border-white/30 active:scale-[0.95]"
                 >
                   <ArrowLeftRight className="h-4 w-4 text-[#D4FF00]" />
                 </button>
@@ -893,7 +893,7 @@ export function ActiveWorkoutView({
           </div>
 
           {/* Row 2: Condensed Exercise Title + Thin Volt Segmented Bar */}
-          <h1 className="mt-1.5 truncate font-display text-2xl font-extrabold uppercase leading-[1.04] tracking-tight text-white sm:text-3xl">
+          <h1 className="line-clamp-2 font-display text-2xl font-extrabold uppercase leading-tight tracking-tight text-white sm:text-3xl">
             {currentExercise.name}
           </h1>
           <div className="mt-2 flex gap-1" aria-hidden="true">
@@ -901,12 +901,11 @@ export function ActiveWorkoutView({
               const done =
                 exState.sets.length > 0 && exState.sets.every((s) => s.completed);
               const isCurrent = idx === resolvedIndex;
-              const isFilled = done || idx < resolvedIndex;
               return (
                 <span
                   key={exState.id}
                   className={`h-1 flex-1 rounded-[1px] transition-colors ${
-                    isFilled
+                    done
                       ? 'bg-[#D4FF00] volt-segment-glow'
                       : isCurrent
                         ? 'bg-white'
@@ -921,7 +920,7 @@ export function ActiveWorkoutView({
         {/* Center Stage */}
         <main
           ref={mainRef}
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3"
+          className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 py-2.5"
         >
           {/* Sleek One-Tap Resume Banner when Paused */}
           {isPaused && (
@@ -991,7 +990,7 @@ export function ActiveWorkoutView({
 
           {/* Single Active Set Focus Stage */}
           <section
-            className={`rounded-2xl border bg-[#0C0C0E] p-4 transition-colors ${
+            className={`rounded-2xl border bg-[#0C0C0E] p-3.5 transition-colors ${
               confirmPulse
                 ? 'volt-confirm-pulse border-[#D4FF00]/60'
                 : activeSet.completed
@@ -1001,7 +1000,7 @@ export function ActiveWorkoutView({
           >
             <div
               key={`${currentItem.id}-${safeSetIdx}`}
-              className="stage-enter space-y-4"
+              className="stage-enter space-y-3"
             >
               {/* Stage Top Row: Serija X / Y + Zadnji put + Delete */}
               <div className="flex items-center justify-between gap-2">

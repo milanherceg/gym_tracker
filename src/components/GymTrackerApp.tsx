@@ -432,7 +432,7 @@ export function GymTrackerApp({
       <div
         className="fixed inset-0 z-20 flex flex-col items-center justify-center overflow-y-auto bg-black px-5 text-center"
         style={{
-          paddingTop: '24px',
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 24px)',
           paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
         }}
       >
@@ -492,10 +492,10 @@ export function GymTrackerApp({
   return (
     <>
       {/* Minimal Swiss Athletic Top Header (NO email anywhere) */}
-      <header className="fixed top-0 left-0 right-0 z-40 border-b border-white/[0.12] bg-black/95">
+      <header className="fixed top-0 left-0 right-0 z-40 border-b border-white/[0.12] bg-black">
         <div
           className="mx-auto flex w-full max-w-md items-center justify-between px-5 pb-3"
-          style={{ paddingTop: '12px' }}
+          style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
         >
         <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold uppercase leading-none tracking-tight text-white">
           <span
@@ -549,7 +549,7 @@ export function GymTrackerApp({
       <main
         className="min-h-[100vh] min-h-[100lvh] px-5 pb-28"
         style={{
-          paddingTop: '68px',
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 68px)',
         }}
       >
         {tab === 'today' && (

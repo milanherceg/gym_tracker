@@ -403,7 +403,7 @@ export function BackRoutinePlayerView({
         {/* Safe-Area Header */}
         <header
           className="shrink-0 border-b border-white/[0.12] bg-black px-4 pb-2.5"
-          style={{ paddingTop: '12px' }}
+          style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
         >
           <div className="mb-2 flex gap-1" aria-hidden="true">
             {BACK_ROUTINE.map((ex, idx) => {

@@ -62,7 +62,13 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col justify-center bg-black px-5 py-10">
+    <main
+      className="flex min-h-dvh flex-col justify-center bg-black px-5"
+      style={{
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 40px)',
+        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 40px)',
+      }}
+    >
       <div className="mb-8 flex flex-col items-center text-center">
         <div className="relative mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#D4FF00]/45 bg-[#0C0C0E]">
           <Dumbbell className="h-8 w-8 -rotate-45 text-[#D4FF00]" />
